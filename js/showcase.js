@@ -76,9 +76,6 @@ export class ShowcaseManager {
 
       const mesh = buildPartMesh(partData, { ghost: false });
       mesh.position.set(socket.x, socket.y, socket.z);
-      if (partData.geometryType === 'chestPlate') {
-        mesh.rotation.x = Math.PI / 2;
-      }
 
       const paintedSurface = this.paintingManager?.partSurfaces?.get(partId);
       if (paintedSurface) {
