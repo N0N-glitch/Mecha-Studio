@@ -87,7 +87,7 @@
     </div>
   </section>
 
-  <!-- Bandeja de Peças -->
+  <!-- Bandeja de Peças (Visível apenas em 1. Corte e 2. Montagem) -->
   <aside id="tray-panel" class="tray-panel" aria-label="Bandeja de Peças">
     <div class="tray-header">
       <div class="tray-title-group">
@@ -152,8 +152,6 @@
       const paintStepBtn = document.querySelector('.step-btn[data-step="paint"]');
       const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
 
-      let wasInPaintStep = false;
-
       function setTrayCollapsed(collapsed) {
         if (!trayPanel || !toggleTrayBtn || !trayBody) return;
         trayPanel.classList.toggle('collapsed', collapsed);
@@ -161,7 +159,6 @@
         trayBody.style.display = collapsed ? 'none' : '';
         toggleTrayBtn.setAttribute('aria-expanded', String(!collapsed));
         toggleTrayBtn.textContent = collapsed ? '+' : '−';
-        syncPaintDockPosition();
       }
 
       function setPaintCollapsed(collapsed) {
@@ -173,11 +170,12 @@
         togglePaintBtn.textContent = collapsed ? '+' : '−';
       }
 
-      function syncPaintDockPosition() {
-        if (!paintPanel || !trayPanel) return;
-        const isPaintActive = paintStepBtn && paintStepBtn.classList.contains('active');
-        const isTrayCollapsed = trayPanel.classList.contains('collapsed');
-        paintPanel.classList.toggle('tray-collapsed', isPaintActive && isTrayCollapsed);
+      function syncTrayVisibilityForStep(isInPaintStep) {
+        if (!trayPanel) return;
+        // Bandeja aparece apenas em 1. Corte e 2. Montagem; oculta totalmente em 3. Pintura
+        trayPanel.classList.toggle('hidden', isInPaintStep);
+        trayPanel.hidden = isInPaintStep;
+        trayPanel.style.display = isInPaintStep ? 'none' : '';
       }
 
       function syncStepAndAssembleState() {
@@ -187,11 +185,11 @@
         const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
         const isInPaintStep = paintStepBtn && paintStepBtn.classList.contains('active');
 
-        if (isInPaintStep && !wasInPaintStep) {
-          setTrayCollapsed(true);
+        syncTrayVisibilityForStep(isInPaintStep);
+
+        if (isInPaintStep) {
           setPaintCollapsed(false);
         }
-        wasInPaintStep = isInPaintStep;
 
         if (assembleStepBtn) {
           assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep);
@@ -201,8 +199,6 @@
           const showGoAssemble = hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep;
           goAssembleBtn.classList.toggle('hidden', !showGoAssemble);
         }
-
-        syncPaintDockPosition();
       }
 
       if (goAssembleBtn && assembleStepBtn) {
@@ -247,8 +243,6 @@
           attributeFilter: ['class']
         });
       }
-
-      window.addEventListener('resize', syncPaintDockPosition);
 
       if (window.innerWidth <= 768) {
         setTrayCollapsed(true);
