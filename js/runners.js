@@ -102,12 +102,12 @@ function createRunnerPartMesh(partData) {
   detailed.rotation.x = Math.PI / 2;
   if (partData.geometryType === 'armsUnit') {
     detailed.scale.setScalar(0.52);
-  } else if (partData.geometryType === 'legsUnit') {
-    detailed.scale.setScalar(0.46);
+  } else if (partData.geometryType === 'legsUnit' || partData.geometryType === 'singleLeg') {
+    detailed.scale.setScalar(0.48);
   } else if (partData.geometryType === 'headVFin') {
-    detailed.scale.setScalar(0.95);
+    detailed.scale.setScalar(1.0);
   } else {
-    detailed.scale.setScalar(0.68);
+    detailed.scale.setScalar(0.72);
   }
 
   wrapper.add(detailed);
@@ -127,6 +127,7 @@ export class RunnerManager {
     this.pointer = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
 
+    this.kitData = null;
     this.gateMeshes = [];
     this.hoveredGate = null;
     this.partMeshes = new Map();
@@ -139,13 +140,23 @@ export class RunnerManager {
   }
 
   loadKit(kitData) {
+    this.kitData = kitData;
+    this.selectRunner(this.state.activeRunnerIndex || 0);
+  }
+
+  selectRunner(runnerIndex = 0) {
+    if (!this.kitData || !this.kitData.runners.length) return;
+    const clampedIndex = Math.max(0, Math.min(runnerIndex, this.kitData.runners.length - 1));
+    this.state.activeRunnerIndex = clampedIndex;
+
     this.runnerGroup.clear();
     this.gateMeshes = [];
     this.partMeshes.clear();
     this.partToGates.clear();
     this.detachingAnims = [];
+    this.hoveredGate = null;
 
-    const runner = kitData.runners[0];
+    const runner = this.kitData.runners[clampedIndex];
     const frameMat = new THREE.MeshStandardMaterial({
       color: runner.color,
       roughness: 0.42,
@@ -186,13 +197,14 @@ export class RunnerManager {
       this.runnerGroup.add(divBar);
     });
 
-    // Etiqueta orientada de frente para leitura clara na bancada
     const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
     labelMesh.position.set(-hw + 0.35, 0.18, hd + 0.34);
     labelMesh.castShadow = true;
     this.runnerGroup.add(labelMesh);
 
     runner.parts.forEach((part) => {
+      if (this.state.detachedParts.has(part.id)) return;
+
       const partMesh = createRunnerPartMesh(part);
       partMesh.position.set(part.position.x, part.position.y, part.position.z);
       partMesh.userData = { partId: part.id, partData: part };
@@ -202,6 +214,8 @@ export class RunnerManager {
       const gateIds = [];
 
       part.gates.forEach((gate) => {
+        if (this.state.cutGates.has(gate.id)) return;
+
         const start = new THREE.Vector3(...gate.start);
         const end = new THREE.Vector3(...gate.end);
         const dir = new THREE.Vector3().subVectors(end, start);
