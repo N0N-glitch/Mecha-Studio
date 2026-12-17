@@ -31,7 +31,7 @@
     </div>
   </section>
 
-  <!-- Barra Superior -->
+  <!-- Barra Superior Completa -->
   <header id="hud-top" class="hud-top hidden">
     <div class="top-row">
       <div class="brand">
@@ -52,7 +52,7 @@
         <button id="btn-reset-camera" class="action-btn" type="button" title="Centralizar câmera">
           ↺ Câmera
         </button>
-        <button id="btn-collapse-top" class="action-btn" type="button" title="Esconder painel superior">
+        <button id="btn-collapse-top" class="action-btn" type="button" title="Recolher painel superior">
           ▲ Recolher
         </button>
       </div>
@@ -61,10 +61,13 @@
     <nav id="step-bar" class="step-bar" aria-label="Etapas da montagem"></nav>
   </header>
 
-  <!-- Botão flutuante para reabrir a área superior quando recolhida -->
-  <button id="btn-expand-top" class="expand-top-btn hidden" type="button" title="Mostrar painel superior">
-    ▼ Painel
-  </button>
+  <!-- Barra Compacta no Modo Recolhido (Mantém Expandir + Cartelas visíveis no topo) -->
+  <div id="collapsed-top-bar" class="collapsed-top-bar hidden" aria-label="Barra recolhida e cartelas">
+    <button id="btn-expand-top" class="action-btn" type="button" title="Expandir painel superior">
+      ▼ Expandir
+    </button>
+    <div id="collapsed-runner-host" class="collapsed-runner-host"></div>
+  </div>
 
   <!-- Seletor de Cartelas (Apenas na Etapa 1. Corte) -->
   <section id="runner-selector" class="runner-selector hidden" aria-label="Inventário de Cartelas"></section>
