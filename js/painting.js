@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildPartMesh } from './assembly.js';
+import { buildPartMesh, buildSubAssemblyMesh } from './assembly.js';
 
 export const PAINT_COLORS = [
   { id: 'mecha-white', name: 'Branco Estúdio', hex: '#f8fafc' },
@@ -138,7 +138,7 @@ export class PaintingManager {
     return PAINT_FINISHES.find((f) => f.id === finishId) || PAINT_FINISHES[0];
   }
 
-  createPartSurface(group, partId, partData) {
+  createPartSurface(group, partId, roughness = 0.35, metalness = 0.12) {
     const subEntries = [];
     const finishSpec = this.getFinishSpec(this.state.paintFinish);
 
@@ -160,8 +160,8 @@ export class PaintingManager {
       child.material.dispose();
       child.material = new THREE.MeshStandardMaterial({
         map: texture,
-        roughness: partData.roughness ?? finishSpec.roughness,
-        metalness: partData.metalness ?? finishSpec.metalness,
+        roughness: roughness ?? finishSpec.roughness,
+        metalness: metalness ?? finishSpec.metalness,
         envMapIntensity: 1.0
       });
       child.userData.paintPartId = partId;
@@ -180,6 +180,21 @@ export class PaintingManager {
 
     if (!this.kitData) return;
 
+    if (this.kitData.hasPrep) {
+      this.state.assembledParts.forEach((subId) => {
+        const sub = (this.kitData.subAssemblies || []).find((s) => s.id === subId);
+        const socket = sub ? this.kitData.assemblyRig.sockets[sub.targetSocketId] : null;
+        if (!sub || !socket) return;
+
+        const mesh = buildSubAssemblyMesh(this.kitData, subId, { ghost: false });
+        mesh.position.set(socket.x, socket.y, socket.z);
+        const surface = this.createPartSurface(mesh, subId, 0.34, 0.15);
+        this.modelGroup.add(mesh);
+        this.partSurfaces.set(subId, surface);
+      });
+      return;
+    }
+
     this.state.assembledParts.forEach((partId) => {
       const partData = this.findPartData(partId);
       const socket = this.kitData.assemblyRig.sockets[partId];
@@ -187,8 +202,7 @@ export class PaintingManager {
 
       const mesh = buildPartMesh(partData, { ghost: false });
       mesh.position.set(socket.x, socket.y, socket.z);
-
-      const surface = this.createPartSurface(mesh, partId, partData);
+      const surface = this.createPartSurface(mesh, partId, partData.roughness, partData.metalness);
       this.modelGroup.add(mesh);
       this.partSurfaces.set(partId, surface);
     });
@@ -238,17 +252,23 @@ export class PaintingManager {
     });
   }
 
+  getTargetLabel(partId) {
+    const partData = this.findPartData(partId);
+    if (partData) return partData.name;
+    const sub = (this.kitData?.subAssemblies || []).find((s) => s.id === partId);
+    return sub ? sub.name : partId;
+  }
+
   paintWholePart(partId, recordHistory = true) {
     if (!this.state.assembledParts.has(partId)) {
       if (this.callbacks.onNotify) {
-        this.callbacks.onNotify('Apenas peças já montadas podem ser pintadas.');
+        this.callbacks.onNotify('Apenas peças/subconjuntos já montados podem ser pintados.');
       }
       return;
     }
 
-    const partData = this.findPartData(partId);
     const surface = this.partSurfaces.get(partId);
-    if (!partData || !surface) return;
+    if (!surface) return;
 
     if (recordHistory) {
       this.state.paintHistory.push({
@@ -274,7 +294,7 @@ export class PaintingManager {
 
     if (this.callbacks.onPaintApplied) {
       this.callbacks.onPaintApplied(
-        partData,
+        this.getTargetLabel(partId),
         `peça inteira • ${finishSpec.label}`
       );
     }
@@ -284,9 +304,8 @@ export class PaintingManager {
     const partId = hit.object?.userData?.paintPartId;
     if (!partId || !this.state.assembledParts.has(partId)) return;
 
-    const partData = this.findPartData(partId);
     const surface = this.partSurfaces.get(partId);
-    if (!partData || !surface) return;
+    if (!surface) return;
 
     if (isNewStroke) {
       this.state.paintHistory.push({
@@ -341,7 +360,7 @@ export class PaintingManager {
 
     if (isNewStroke && this.callbacks.onPaintApplied) {
       this.callbacks.onPaintApplied(
-        partData,
+        this.getTargetLabel(partId),
         `detalhe com pincel • ${finishSpec.label}`
       );
     }
