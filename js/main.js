@@ -9,6 +9,7 @@ import { ShowcaseManager } from './showcase.js';
 
 const KITS = [KIT_RX01, KIT_MG02];
 let currentKit = KIT_RX01;
+let isTopPanelCollapsed = false;
 
 const libraryScreen = document.getElementById('library-screen');
 const kitCatalogEl = document.getElementById('kit-catalog');
@@ -17,7 +18,8 @@ const activeKitBadge = document.getElementById('active-kit-badge');
 const activeKitTitle = document.getElementById('active-kit-title');
 
 const hudTop = document.getElementById('hud-top');
-const hudBottom = document.getElementById('hud-bottom');
+const collapseTopBtn = document.getElementById('btn-collapse-top');
+const expandTopBtn = document.getElementById('btn-expand-top');
 const stepBarEl = document.getElementById('step-bar');
 const runnerSelectorEl = document.getElementById('runner-selector');
 
@@ -32,9 +34,6 @@ const assembledCountEl = document.getElementById('assembled-count');
 const totalAssembledCountEl = document.getElementById('total-assembled-count');
 const resetCamBtn = document.getElementById('btn-reset-camera');
 const toastEl = document.getElementById('toast');
-const toolDot = document.getElementById('tool-dot');
-const activeToolLabel = document.getElementById('active-tool-label');
-const controlsHint = document.getElementById('controls-hint');
 
 const inspectPanel = document.getElementById('inspect-panel');
 const paintPanel = document.getElementById('paint-panel');
@@ -58,6 +57,22 @@ function showToast(message) {
     toastEl.classList.add('hidden');
   }, 2600);
 }
+
+function syncTopCollapseState() {
+  const isLibraryOpen = libraryScreen && !libraryScreen.classList.contains('hidden');
+  document.body.classList.toggle('top-collapsed', isTopPanelCollapsed && !isLibraryOpen);
+  if (expandTopBtn) {
+    expandTopBtn.classList.toggle('hidden', !(isTopPanelCollapsed && !isLibraryOpen));
+  }
+}
+
+function setTopPanelCollapsed(collapsed) {
+  isTopPanelCollapsed = Boolean(collapsed);
+  syncTopCollapseState();
+}
+
+collapseTopBtn.addEventListener('click', () => setTopPanelCollapsed(true));
+expandTopBtn.addEventListener('click', () => setTopPanelCollapsed(false));
 
 const studio = createStudio(container);
 
@@ -284,7 +299,6 @@ function renderContextPanel() {
     return;
   }
 
-  // Etapas de Pintura e Inspeção não exibem bandeja lateral de corte/montagem
   trayPanel.classList.add('hidden');
 }
 
@@ -372,17 +386,6 @@ autoTurnBtn.addEventListener('click', () => {
 toggleHudBtn.addEventListener('click', () => setCleanHud(true));
 restoreHudBtn.addEventListener('click', () => setCleanHud(false));
 
-function syncPaintToolLabel() {
-  if (state.currentStep !== 'paint') return;
-  if (state.activeTool === 'airbrush') {
-    activeToolLabel.textContent = 'Aerógrafo (Peça Inteira)';
-    controlsHint.textContent = 'Toque numa parte montada para pintar por inteiro • Arraste para orbitar';
-  } else {
-    activeToolLabel.textContent = 'Pincel (Detalhes)';
-    controlsHint.textContent = 'Toque ou arraste sobre a peça para pintar detalhes • Arraste para orbitar';
-  }
-}
-
 function buildPaintControls() {
   finishesContainer.innerHTML = '';
   PAINT_FINISHES.forEach((fin) => {
@@ -418,14 +421,12 @@ function buildPaintControls() {
     state.activeTool = 'brush';
     modeBrushBtn.classList.add('active');
     modeAirbrushBtn.classList.remove('active');
-    syncPaintToolLabel();
   });
 
   modeAirbrushBtn.addEventListener('click', () => {
     state.activeTool = 'airbrush';
     modeAirbrushBtn.classList.add('active');
     modeBrushBtn.classList.remove('active');
-    syncPaintToolLabel();
   });
 
   undoPaintBtn.addEventListener('click', () => paintingManager.undoPaint());
@@ -449,7 +450,6 @@ function setStep(step) {
   renderStepBar();
   renderRunnerSelector();
 
-  toolDot.classList.remove('assemble-mode', 'paint-mode', 'inspect-mode');
   paintPanel.classList.add('hidden');
   inspectPanel.classList.add('hidden');
   studio.controls.enabled = true;
@@ -461,17 +461,12 @@ function setStep(step) {
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
-    activeToolLabel.textContent = 'Alicate de Precisão';
-    controlsHint.textContent = 'Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom';
   } else if (step === 'prep') {
     state.activeTool = 'sub-snap';
     runnerManager.runnerGroup.visible = false;
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
-    toolDot.classList.add('assemble-mode');
-    activeToolLabel.textContent = 'Pré-Montagem de Subpeças';
-    controlsHint.textContent = 'Escolha uma pecinha cortada na lista → toque na silhueta azul';
     assemblyManager.setMode('prep');
     assemblyManager.setActive(true);
   } else if (step === 'assemble') {
@@ -480,9 +475,6 @@ function setStep(step) {
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
-    toolDot.classList.add('assemble-mode');
-    activeToolLabel.textContent = 'Encaixe Snap-Fit';
-    controlsHint.textContent = 'Selecione na lista → toque na silhueta azul para encaixar';
     assemblyManager.setMode('final');
     assemblyManager.setActive(true);
   } else if (step === 'paint') {
@@ -493,8 +485,6 @@ function setStep(step) {
     paintingManager.setActive(true);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
-    toolDot.classList.add('paint-mode');
-    syncPaintToolLabel();
   } else if (step === 'pose') {
     state.activeTool = 'inspect';
     runnerManager.runnerGroup.visible = false;
@@ -502,18 +492,17 @@ function setStep(step) {
     paintingManager.setActive(false);
     showcaseManager.setActive(true);
     inspectPanel.classList.remove('hidden');
-    toolDot.classList.add('inspect-mode');
-    activeToolLabel.textContent = 'Inspeção 3D';
-    controlsHint.textContent = 'Arraste para girar • Pinça/Scroll para zoom • Use ↺ Câmera para centralizar';
     frameModelForMobile();
   }
 
   renderContextPanel();
+  syncTopCollapseState();
 }
 
 function loadKitIntoStudio(kit) {
   currentKit = kit;
   resetState();
+  isTopPanelCollapsed = false;
   cutCountEl.textContent = '0';
   assembledCountEl.textContent = '0';
   totalCountEl.textContent = String(getAllParts().length);
@@ -529,20 +518,21 @@ function loadKitIntoStudio(kit) {
 
   libraryScreen.classList.add('hidden');
   hudTop.classList.remove('hidden');
-  hudBottom.classList.remove('hidden');
   studio.resetCamera();
   setStep('cut');
 }
 
 function openLibrary() {
   setCleanHud(false);
+  isTopPanelCollapsed = false;
   libraryScreen.classList.remove('hidden');
   hudTop.classList.add('hidden');
-  hudBottom.classList.add('hidden');
+  expandTopBtn.classList.add('hidden');
   runnerSelectorEl.classList.add('hidden');
   trayPanel.classList.add('hidden');
   paintPanel.classList.add('hidden');
   inspectPanel.classList.add('hidden');
+  syncTopCollapseState();
 }
 
 function renderKitCatalog() {
