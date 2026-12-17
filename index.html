@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Mecha Kit Studio — Passo 3</title>
+  <title>Mecha Kit Studio — Passo 4</title>
   <link rel="stylesheet" href="css/style.css" />
 
   <script type="importmap">
@@ -43,9 +43,29 @@
       <button class="step-btn active" type="button" data-step="cut">1. Corte</button>
       <button class="step-btn" type="button" data-step="assemble">2. Montagem</button>
       <button class="step-btn" type="button" data-step="paint">3. Pintura</button>
-      <button class="step-btn" type="button" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
+      <button class="step-btn" type="button" data-step="pose">4. Inspeção</button>
     </nav>
   </header>
+
+  <!-- Painel de Inspeção (Etapa 4) -->
+  <section id="inspect-panel" class="inspect-panel hidden" aria-label="Controles de Inspeção">
+    <div class="inspect-header">
+      <span class="inspect-pill">Modo Inspeção 3D</span>
+      <div class="inspect-actions">
+        <button id="btn-auto-turn" class="inspect-btn" type="button" title="Girar pedestal suavemente">
+          ⟳ Girar
+        </button>
+        <button id="btn-toggle-hud" class="inspect-btn" type="button" title="Ocultar ou mostrar interface">
+          ⛶ Tela Limpa
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Botão flutuante para restaurar HUD quando estiver em Tela Limpa -->
+  <button id="btn-restore-hud" class="restore-hud-btn hidden" type="button" title="Mostrar interface">
+    ☰ Mostrar HUD
+  </button>
 
   <!-- Painel de Pintura (Etapa 3) -->
   <section id="paint-panel" class="paint-panel hidden" aria-label="Ferramentas de Pintura">
@@ -145,11 +165,13 @@
       const togglePaintBtn = document.getElementById('btn-toggle-paint');
       const paintBody = document.getElementById('paint-body');
 
+      const inspectPanel = document.getElementById('inspect-panel');
       const cutCountEl = document.getElementById('cut-count');
       const assembledCountEl = document.getElementById('assembled-count');
       const goAssembleBtn = document.getElementById('btn-go-assemble');
       const assembleStepBtn = document.querySelector('.step-btn[data-step="assemble"]');
       const paintStepBtn = document.querySelector('.step-btn[data-step="paint"]');
+      const poseStepBtn = document.querySelector('.step-btn[data-step="pose"]');
       const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
 
       function setTrayCollapsed(collapsed) {
@@ -170,11 +192,12 @@
         togglePaintBtn.textContent = collapsed ? '+' : '−';
       }
 
-      function syncTrayVisibilityForStep(isInPaintStep) {
+      function syncTrayVisibilityForStep(isInPaintStep, isInPoseStep) {
         if (!trayPanel) return;
-        trayPanel.classList.toggle('hidden', isInPaintStep);
-        trayPanel.hidden = isInPaintStep;
-        trayPanel.style.display = isInPaintStep ? 'none' : '';
+        const hideTray = isInPaintStep || isInPoseStep;
+        trayPanel.classList.toggle('hidden', hideTray);
+        trayPanel.hidden = hideTray;
+        trayPanel.style.display = hideTray ? 'none' : '';
       }
 
       function syncStepAndAssembleState() {
@@ -183,19 +206,24 @@
         const hasUnassembledCutParts = cutCount > assembledCount;
         const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
         const isInPaintStep = paintStepBtn && paintStepBtn.classList.contains('active');
+        const isInPoseStep = poseStepBtn && poseStepBtn.classList.contains('active');
 
-        syncTrayVisibilityForStep(isInPaintStep);
+        syncTrayVisibilityForStep(isInPaintStep, isInPoseStep);
+
+        if (inspectPanel) {
+          inspectPanel.classList.toggle('hidden', !isInPoseStep);
+        }
 
         if (isInPaintStep) {
           setPaintCollapsed(false);
         }
 
         if (assembleStepBtn) {
-          assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep);
+          assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep && !isInPoseStep);
         }
 
         if (goAssembleBtn) {
-          const showGoAssemble = hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep;
+          const showGoAssemble = hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep && !isInPoseStep;
           goAssembleBtn.classList.toggle('hidden', !showGoAssemble);
         }
       }
@@ -207,7 +235,7 @@
         });
       }
 
-      [cutStepBtn, assembleStepBtn, paintStepBtn].forEach(function (btn) {
+      [cutStepBtn, assembleStepBtn, paintStepBtn, poseStepBtn].forEach(function (btn) {
         if (!btn) return;
         btn.addEventListener('click', function () {
           setTimeout(syncStepAndAssembleState, 0);
