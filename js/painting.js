@@ -29,17 +29,17 @@ class PaintSoundFX {
       if (AudioCtx) this.ctx = new AudioCtx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
   }
 
-  playSpray(mode = 'airbrush') {
+  playStroke(mode = 'brush') {
     this.init();
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
-    const duration = mode === 'airbrush' ? 0.14 : 0.07;
-    const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+    const duration = mode === 'airbrush' ? 0.15 : 0.045;
+    const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
 
@@ -53,11 +53,11 @@ class PaintSoundFX {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = mode === 'airbrush' ? 'highpass' : 'bandpass';
-    filter.frequency.setValueAtTime(mode === 'airbrush' ? 1800 : 1100, now);
+    filter.frequency.setValueAtTime(mode === 'airbrush' ? 1900 : 1200, now);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(mode === 'airbrush' ? 0.12 : 0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.005, now + duration);
+    gain.gain.setValueAtTime(mode === 'airbrush' ? 0.12 : 0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.004, now + duration);
 
     noise.connect(filter);
     filter.connect(gain);
@@ -78,6 +78,8 @@ export class PaintingManager {
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
+    this.isBrushing = false;
+    this.lastSoundTime = 0;
 
     this.kitData = null;
     this.paintGroup = new THREE.Group();
@@ -87,9 +89,10 @@ export class PaintingManager {
     this.modelGroup = new THREE.Group();
     this.paintGroup.add(this.modelGroup);
 
-    this.partMeshes = new Map();
+    // Map<partId, { group, canvas, ctx, texture, subCanvases }>
+    this.partSurfaces = new Map();
     this.hitMeshes = [];
-    this.hoveredPartId = null;
+    this.dirty = false;
 
     this.buildStand();
     this.bindEvents();
@@ -122,7 +125,6 @@ export class PaintingManager {
     this.kitData = kitData;
     const { x, y, z } = kitData.assemblyRig.position;
     this.paintGroup.position.set(x, y, z);
-    this.rebuildAssembledModel();
   }
 
   findPartData(partId) {
@@ -138,35 +140,43 @@ export class PaintingManager {
     return PAINT_FINISHES.find((f) => f.id === finishId) || PAINT_FINISHES[0];
   }
 
-  applyPaintStyleToMesh(group, partId, partData) {
-    const custom = this.state.paintedParts.get(partId);
-    const finishSpec = custom ? this.getFinishSpec(custom.finish) : null;
+  createPartSurface(group, partId, partData) {
+    const subEntries = [];
+    const finishSpec = this.getFinishSpec(this.state.paintFinish);
 
     group.traverse((child) => {
       if (!child.isMesh || !child.material) return;
 
-      if (!child.userData.baseColor) {
-        child.userData.baseColor = child.material.color.getHexString();
-        child.userData.baseRoughness = child.material.roughness;
-        child.userData.baseMetalness = child.material.metalness;
-      }
+      const baseHex = `#${child.material.color.getHexString()}`;
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      if (custom) {
-        child.material.color.set(custom.color);
-        child.material.roughness = finishSpec.roughness;
-        child.material.metalness = finishSpec.metalness;
-      } else {
-        child.material.color.set(`#${child.userData.baseColor}`);
-        child.material.roughness = child.userData.baseRoughness ?? partData.roughness;
-        child.material.metalness = child.userData.baseMetalness ?? partData.metalness;
-      }
-      child.material.needsUpdate = true;
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+
+      child.material.dispose();
+      child.material = new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: partData.roughness ?? finishSpec.roughness,
+        metalness: partData.metalness ?? finishSpec.metalness
+      });
+      child.userData.paintPartId = partId;
+      this.hitMeshes.push(child);
+
+      subEntries.push({ mesh: child, canvas, ctx, texture });
     });
+
+    return { group, subEntries };
   }
 
   rebuildAssembledModel() {
     this.modelGroup.clear();
-    this.partMeshes.clear();
+    this.partSurfaces.clear();
     this.hitMeshes = [];
 
     if (!this.kitData) return;
@@ -182,31 +192,56 @@ export class PaintingManager {
         mesh.rotation.x = Math.PI / 2;
       }
 
-      this.applyPaintStyleToMesh(mesh, partId, partData);
-
-      mesh.traverse((child) => {
-        if (child.isMesh) {
-          child.userData.paintPartId = partId;
-          this.hitMeshes.push(child);
-        }
-      });
-
+      const surface = this.createPartSurface(mesh, partId, partData);
       this.modelGroup.add(mesh);
-      this.partMeshes.set(partId, mesh);
+      this.partSurfaces.set(partId, surface);
     });
   }
 
   setActive(active) {
     this.paintGroup.visible = active;
+    this.isBrushing = false;
+    if (this.callbacks.onOrbitLockChange) {
+      this.callbacks.onOrbitLockChange(false);
+    }
     if (active) {
       this.rebuildAssembledModel();
       this.domElement.style.cursor = 'grab';
-    } else {
-      this.hoveredPartId = null;
     }
   }
 
-  paintPart(partId) {
+  captureSnapshot(partId) {
+    const surface = this.partSurfaces.get(partId);
+    if (!surface) return null;
+    return surface.subEntries.map((entry) => ({
+      mesh: entry.mesh,
+      dataUrl: entry.canvas.toDataURL(),
+      roughness: entry.mesh.material.roughness,
+      metalness: entry.mesh.material.metalness
+    }));
+  }
+
+  restoreSnapshot(snapList) {
+    snapList.forEach((snap) => {
+      const entry = this.partSurfaces
+        .get(snap.mesh.userData.paintPartId)
+        ?.subEntries.find((e) => e.mesh === snap.mesh);
+      if (!entry) return;
+
+      const img = new Image();
+      img.onload = () => {
+        entry.ctx.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
+        entry.ctx.drawImage(img, 0, 0);
+        entry.mesh.material.roughness = snap.roughness;
+        entry.mesh.material.metalness = snap.metalness;
+        entry.texture.needsUpdate = true;
+      };
+      img.src = snap.dataUrl;
+    });
+  }
+
+  // Aerógrafo: pinta a peça inteira de uma vez
+  paintWholePart(partId, recordHistory = true) {
     if (!this.state.assembledParts.has(partId)) {
       if (this.callbacks.onNotify) {
         this.callbacks.onNotify('Apenas peças já montadas podem ser pintadas.');
@@ -215,64 +250,120 @@ export class PaintingManager {
     }
 
     const partData = this.findPartData(partId);
-    if (!partData) return;
+    const surface = this.partSurfaces.get(partId);
+    if (!partData || !surface) return;
 
-    const prevEntry = this.state.paintedParts.get(partId) || null;
-    this.state.paintHistory.push({
-      partId,
-      prevEntry: prevEntry ? { ...prevEntry } : null
-    });
-
-    const newEntry = {
-      color: this.state.paintColor,
-      finish: this.state.paintFinish,
-      tool: this.state.activeTool
-    };
-
-    this.state.paintedParts.set(partId, newEntry);
-    this.state.selectedPartId = partId;
-
-    const mesh = this.partMeshes.get(partId);
-    if (mesh) {
-      this.applyPaintStyleToMesh(mesh, partId, partData);
-      mesh.scale.setScalar(1.05);
-      setTimeout(() => {
-        if (mesh) mesh.scale.setScalar(1);
-      }, 110);
+    if (recordHistory) {
+      this.state.paintHistory.push({
+        partId,
+        snapshots: this.captureSnapshot(partId)
+      });
     }
 
-    this.sfx.playSpray(this.state.activeTool);
+    const finishSpec = this.getFinishSpec(this.state.paintFinish);
 
-    const finishLabel = this.getFinishSpec(this.state.paintFinish).label;
+    surface.subEntries.forEach((entry) => {
+      entry.ctx.fillStyle = this.state.paintColor;
+      entry.ctx.fillRect(0, 0, entry.canvas.width, entry.canvas.height);
+      entry.mesh.material.roughness = finishSpec.roughness;
+      entry.mesh.material.metalness = finishSpec.metalness;
+      entry.texture.needsUpdate = true;
+    });
+
+    this.state.paintedParts.add(partId);
+    this.state.selectedPartId = partId;
+    this.sfx.playStroke('airbrush');
+
     if (this.callbacks.onPaintApplied) {
-      this.callbacks.onPaintApplied(partData, finishLabel);
+      this.callbacks.onPaintApplied(
+        partData,
+        `peça inteira • ${finishSpec.label}`
+      );
+    }
+  }
+
+  // Pincel: pinta apenas partezinhas / detalhes onde o usuário toca ou passa
+  paintDetailAtHit(hit, isNewStroke = false) {
+    const partId = hit.object?.userData?.paintPartId;
+    if (!partId || !this.state.assembledParts.has(partId)) return;
+
+    const partData = this.findPartData(partId);
+    const surface = this.partSurfaces.get(partId);
+    if (!partData || !surface) return;
+
+    if (isNewStroke) {
+      this.state.paintHistory.push({
+        partId,
+        snapshots: this.captureSnapshot(partId)
+      });
+    }
+
+    const finishSpec = this.getFinishSpec(this.state.paintFinish);
+    const targetEntry = surface.subEntries.find((e) => e.mesh === hit.object) || surface.subEntries[0];
+    if (!targetEntry) return;
+
+    const w = targetEntry.canvas.width;
+    const h = targetEntry.canvas.height;
+
+    let px = w * 0.5;
+    let py = h * 0.5;
+    if (hit.uv) {
+      px = hit.uv.x * w;
+      py = (1 - hit.uv.y) * h;
+    } else if (hit.point) {
+      const localPt = hit.object.worldToLocal(hit.point.clone());
+      px = (((localPt.x || 0) + 1) * 0.5) * w;
+      py = (((localPt.y || 0) + 1) * 0.5) * h;
+    }
+
+    // Detalhe localizado pequeno (partezinha da peça)
+    const radius = 14;
+    targetEntry.ctx.save();
+    targetEntry.ctx.fillStyle = this.state.paintColor;
+    targetEntry.ctx.beginPath();
+    targetEntry.ctx.arc(px, py, radius, 0, Math.PI * 2);
+    targetEntry.ctx.fill();
+
+    // Pequeno realce de detalhe no centro da pincelada
+    targetEntry.ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    targetEntry.ctx.lineWidth = 1.5;
+    targetEntry.ctx.stroke();
+    targetEntry.ctx.restore();
+
+    targetEntry.mesh.material.roughness = finishSpec.roughness;
+    targetEntry.mesh.material.metalness = finishSpec.metalness;
+    targetEntry.texture.needsUpdate = true;
+
+    this.state.paintedParts.add(partId);
+    this.state.selectedPartId = partId;
+
+    const now = performance.now();
+    if (now - this.lastSoundTime > 70) {
+      this.sfx.playStroke('brush');
+      this.lastSoundTime = now;
+    }
+
+    if (isNewStroke && this.callbacks.onPaintApplied) {
+      this.callbacks.onPaintApplied(
+        partData,
+        `detalhe com pincel • ${finishSpec.label}`
+      );
     }
   }
 
   undoPaint() {
     const last = this.state.paintHistory.pop();
-    if (!last) {
+    if (!last || !last.snapshots) {
       if (this.callbacks.onNotify) {
         this.callbacks.onNotify('Nada para desfazer na pintura.');
       }
       return;
     }
 
-    if (last.prevEntry) {
-      this.state.paintedParts.set(last.partId, last.prevEntry);
-    } else {
-      this.state.paintedParts.delete(last.partId);
-    }
-
-    const partData = this.findPartData(last.partId);
-    const mesh = this.partMeshes.get(last.partId);
-    if (partData && mesh) {
-      this.applyPaintStyleToMesh(mesh, last.partId, partData);
-    }
-
-    this.sfx.playSpray('brush');
+    this.restoreSnapshot(last.snapshots);
+    this.sfx.playStroke('brush');
     if (this.callbacks.onPaintChanged) {
-      this.callbacks.onPaintChanged('Pintura desfeita.');
+      this.callbacks.onPaintChanged('Última pincelada/pintura desfeita.');
     }
   }
 
@@ -280,7 +371,7 @@ export class PaintingManager {
     this.state.paintedParts.clear();
     this.state.paintHistory = [];
     this.rebuildAssembledModel();
-    this.sfx.playSpray('brush');
+    this.sfx.playStroke('brush');
     if (this.callbacks.onPaintChanged) {
       this.callbacks.onPaintChanged('Pintura resetada para o plástico original.');
     }
@@ -292,29 +383,56 @@ export class PaintingManager {
     this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
+  raycastPart() {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
+    return hits.length > 0 ? hits[0] : null;
+  }
+
   handlePointerMove = (event) => {
     if (this.state.currentStep !== 'paint') return;
 
     this.updatePointer(event);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
 
-    if (hits.length > 0) {
-      this.hoveredPartId = hits[0].object.userData.paintPartId;
-      this.domElement.style.cursor = 'pointer';
-    } else {
-      this.hoveredPartId = null;
-      this.domElement.style.cursor = 'grab';
+    if (this.isBrushing && this.state.activeTool === 'brush') {
+      const hit = this.raycastPart();
+      if (hit) {
+        this.paintDetailAtHit(hit, false);
+      }
+      return;
     }
+
+    const hit = this.raycastPart();
+    this.domElement.style.cursor = hit ? 'pointer' : 'grab';
   };
 
   handlePointerDown = (event) => {
-    if (event.button !== 0) return;
+    if (this.state.currentStep !== 'paint' || event.button !== 0) return;
     this.pointerDownPos = { x: event.clientX, y: event.clientY };
+    this.updatePointer(event);
+
+    if (this.state.activeTool === 'brush') {
+      const hit = this.raycastPart();
+      if (hit) {
+        this.isBrushing = true;
+        if (this.callbacks.onOrbitLockChange) {
+          this.callbacks.onOrbitLockChange(true);
+        }
+        this.paintDetailAtHit(hit, true);
+      }
+    }
   };
 
   handlePointerUp = (event) => {
-    if (event.button !== 0 || this.state.currentStep !== 'paint') return;
+    if (this.state.currentStep !== 'paint' || event.button !== 0) return;
+
+    if (this.isBrushing) {
+      this.isBrushing = false;
+      if (this.callbacks.onOrbitLockChange) {
+        this.callbacks.onOrbitLockChange(false);
+      }
+      return;
+    }
 
     const dist = Math.hypot(
       event.clientX - this.pointerDownPos.x,
@@ -323,20 +441,22 @@ export class PaintingManager {
     if (dist > 8) return;
 
     this.updatePointer(event);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
+    const hit = this.raycastPart();
+    if (!hit) return;
 
-    if (hits.length > 0) {
-      const targetId = hits[0].object.userData.paintPartId;
-      if (targetId) {
-        this.paintPart(targetId);
-      }
+    const targetId = hit.object?.userData?.paintPartId;
+    if (!targetId) return;
+
+    if (this.state.activeTool === 'airbrush') {
+      this.paintWholePart(targetId, true);
+    } else {
+      this.paintDetailAtHit(hit, true);
     }
   };
 
   bindEvents() {
     this.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.domElement.addEventListener('pointerdown', this.handlePointerDown);
-    this.domElement.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointerup', this.handlePointerUp);
   }
 }
