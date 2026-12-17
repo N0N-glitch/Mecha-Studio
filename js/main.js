@@ -6,7 +6,6 @@ import { RunnerManager } from './runners.js';
 import { AssemblyManager } from './assembly.js';
 import { PaintingManager, PAINT_COLORS, PAINT_FINISHES } from './painting.js';
 import { ShowcaseManager } from './showcase.js';
-import { PrepBagManager } from './prep-bag.js';
 
 const KITS = [KIT_RX01, KIT_MG02];
 let currentKit = KIT_RX01;
@@ -19,7 +18,12 @@ const activeKitTitle = document.getElementById('active-kit-title');
 
 const hudTop = document.getElementById('hud-top');
 const hudBottom = document.getElementById('hud-bottom');
+const stepBarEl = document.getElementById('step-bar');
+const runnerSelectorEl = document.getElementById('runner-selector');
+
 const container = document.getElementById('canvas-container');
+const trayPanel = document.getElementById('tray-panel');
+const trayTitleEl = document.getElementById('tray-title');
 const trayList = document.getElementById('parts-tray');
 const traySubtitle = document.getElementById('tray-subtitle');
 const cutCountEl = document.getElementById('cut-count');
@@ -28,12 +32,11 @@ const assembledCountEl = document.getElementById('assembled-count');
 const totalAssembledCountEl = document.getElementById('total-assembled-count');
 const resetCamBtn = document.getElementById('btn-reset-camera');
 const toastEl = document.getElementById('toast');
-const stepButtons = document.querySelectorAll('.step-btn[data-step]');
 const toolDot = document.getElementById('tool-dot');
 const activeToolLabel = document.getElementById('active-tool-label');
 const controlsHint = document.getElementById('controls-hint');
 
-const bagListEl = document.getElementById('bag-list');
+const inspectPanel = document.getElementById('inspect-panel');
 const paintPanel = document.getElementById('paint-panel');
 const modeBrushBtn = document.getElementById('btn-mode-brush');
 const modeAirbrushBtn = document.getElementById('btn-mode-airbrush');
@@ -56,12 +59,6 @@ function showToast(message) {
   }, 2600);
 }
 
-function notifyUiSync() {
-  if (typeof window.__mechaSyncUi === 'function') {
-    window.__mechaSyncUi();
-  }
-}
-
 const studio = createStudio(container);
 
 function frameModelForMobile() {
@@ -75,210 +72,221 @@ function getAllParts() {
   return currentKit.runners.flatMap((r) => r.parts);
 }
 
-function renderTray() {
+function getFinalTargetCount() {
+  return currentKit.hasPrep ? (currentKit.subAssemblies || []).length : getAllParts().length;
+}
+
+function getStepsForCurrentKit() {
+  if (currentKit.hasPrep) {
+    return [
+      { key: 'cut', label: '1. Corte' },
+      { key: 'prep', label: '2. Pré-montagem' },
+      { key: 'assemble', label: '3. Montagem' },
+      { key: 'paint', label: '4. Pintura' },
+      { key: 'pose', label: '5. Inspeção' }
+    ];
+  }
+  return [
+    { key: 'cut', label: '1. Corte' },
+    { key: 'assemble', label: '2. Montagem' },
+    { key: 'paint', label: '3. Pintura' },
+    { key: 'pose', label: '4. Inspeção' }
+  ];
+}
+
+function renderStepBar() {
+  stepBarEl.innerHTML = '';
+  getStepsForCurrentKit().forEach((st) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'step-btn' + (state.currentStep === st.key ? ' active' : '');
+    btn.dataset.step = st.key;
+    btn.textContent = st.label;
+    btn.addEventListener('click', () => setStep(st.key));
+    stepBarEl.appendChild(btn);
+  });
+}
+
+function renderRunnerSelector() {
+  runnerSelectorEl.innerHTML = '';
+  if (state.currentStep !== 'cut' || !currentKit.hasPrep) {
+    runnerSelectorEl.classList.add('hidden');
+    return;
+  }
+  runnerSelectorEl.classList.remove('hidden');
+  currentKit.runners.forEach((runner, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'runner-chip' + (state.activeRunnerIndex === idx ? ' active' : '');
+    btn.textContent = `Cartela ${runner.label}`;
+    btn.title = runner.title || runner.label;
+    btn.addEventListener('click', () => {
+      runnerManager.selectRunner(idx);
+      renderRunnerSelector();
+      showToast(`Cartela ${runner.label} aberta: ${runner.title || ''}`);
+    });
+    runnerSelectorEl.appendChild(btn);
+  });
+}
+
+function renderContextPanel() {
   trayList.innerHTML = '';
   const allParts = getAllParts();
 
-  const detachedList = allParts.filter((p) => state.detachedParts.has(p.id));
-  if (detachedList.length === 0) {
-    const li = document.createElement('li');
-    li.className = 'empty-msg';
-    li.textContent =
-      state.currentStep === 'cut'
-        ? 'Clique nos pinos laranja para cortar com o alicate.'
-        : 'Nenhuma peça cortada ainda. Volte para "1. Corte" e destaque peças.';
-    trayList.appendChild(li);
-    return;
-  }
+  if (state.currentStep === 'cut') {
+    trayPanel.classList.remove('hidden');
+    trayTitleEl.textContent = 'Peças Cortadas';
+    const detached = allParts.filter((p) => state.detachedParts.has(p.id));
+    traySubtitle.textContent = `${detached.length} de ${allParts.length} destacadas`;
 
-  detachedList.forEach((partData) => {
-    const isAssembled = state.assembledParts.has(partData.id);
-    const isSelected = state.selectedPartId === partData.id;
-    const isPainted = state.paintedParts.has(partData.id);
-
-    const li = document.createElement('li');
-    li.className = 'tray-item';
-    if (
-      (state.currentStep === 'assemble' && !isAssembled) ||
-      (state.currentStep === 'paint' && isAssembled)
-    ) {
-      li.classList.add('selectable');
-    }
-    if (isSelected) {
-      li.classList.add('selected');
+    if (detached.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty-msg';
+      li.textContent = 'Clique nos pinos laranja para cortar com o alicate.';
+      trayList.appendChild(li);
+      return;
     }
 
-    let badgeText = 'CORTADA';
-    let badgeClass = 'tray-item-status';
-    if (state.currentStep === 'paint' && isPainted) {
-      badgeText = 'PINTADA';
-      badgeClass = 'tray-item-status painted-badge';
-    } else if (isAssembled) {
-      badgeText = 'MONTADA';
-      badgeClass = 'tray-item-status assembled-badge';
-    }
-
-    const swatchColor = isPainted ? state.paintColor : partData.color;
-
-    li.innerHTML = `
-      <div class="tray-item-info">
-        <span class="color-swatch" style="background:${swatchColor}"></span>
-        <span class="tray-item-name">${partData.name}</span>
-      </div>
-      <span class="${badgeClass}">${badgeText}</span>
-    `;
-
-    li.addEventListener('click', () => {
-      if (state.currentStep === 'assemble') {
-        assemblyManager.selectPart(partData.id);
-        renderTray();
-      } else if (state.currentStep === 'paint') {
-        if (!isAssembled) {
-          showToast('Encaixe esta peça na Etapa 2 antes de pintar.');
-          return;
-        }
-        paintingManager.paintWholePart(partData.id, true);
-      } else {
-        showToast('Use "2. Montagem" para encaixar ou "3. Pintura" para pintar.');
-      }
+    detached.forEach((part) => {
+      const li = document.createElement('li');
+      li.className = 'tray-item';
+      li.innerHTML = `
+        <div class="tray-item-info">
+          <span class="color-swatch" style="background:${part.color}"></span>
+          <span class="tray-item-name">${part.name}</span>
+        </div>
+        <span class="tray-item-status">CORTADA</span>
+      `;
+      trayList.appendChild(li);
     });
-
-    trayList.appendChild(li);
-  });
-}
-
-function drawTearCanvas(canvas, bag) {
-  const ctx = canvas.getContext('2d');
-  const rect = canvas.getBoundingClientRect();
-  const w = Math.max(10, Math.floor(rect.width));
-  const h = Math.max(10, Math.floor(rect.height));
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-
-  ctx.clearRect(0, 0, w, h);
-
-  // Linha guia tracejada no centro para rasgar
-  ctx.save();
-  ctx.strokeStyle = bag.isOpen ? 'rgba(94, 234, 212, 0.75)' : 'rgba(251, 146, 60, 0.65)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 6]);
-  ctx.beginPath();
-  ctx.moveTo(14, h * 0.5);
-  ctx.lineTo(w - 14, h * 0.5);
-  ctx.stroke();
-  ctx.restore();
-
-  if (bag.isOpen) {
-    ctx.save();
-    ctx.strokeStyle = '#5eead4';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(10, h * 0.5);
-    ctx.lineTo(w - 10, h * 0.5);
-    ctx.stroke();
-    ctx.restore();
     return;
   }
 
-  // Desenha traços de rasgo com espessura e direção variáveis conforme o movimento
-  for (let i = 1; i < bag.tearPoints.length; i++) {
-    const p0 = bag.tearPoints[i - 1];
-    const p1 = bag.tearPoints[i];
-    ctx.save();
-    ctx.strokeStyle = '#fb923c';
-    ctx.lineCap = 'round';
-    ctx.lineWidth = p1.width || 7;
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.stroke();
-    ctx.restore();
-  }
-}
+  if (state.currentStep === 'prep' && currentKit.hasPrep) {
+    trayPanel.classList.remove('hidden');
+    trayTitleEl.textContent = '2. Pré-montagem (Subpeças)';
+    traySubtitle.textContent = 'Escolha uma pecinha cortada e toque no guia azul';
 
-function renderPrepBags() {
-  bagListEl.innerHTML = '';
-  const detachedBags = prepBagManager.getDetachedBags();
+    const detached = allParts.filter((p) => state.detachedParts.has(p.id));
+    if (detached.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty-msg';
+      li.textContent = 'Corte pecinhas na etapa "1. Corte" para pré-montar.';
+      trayList.appendChild(li);
+      return;
+    }
 
-  if (detachedBags.length === 0) {
-    const div = document.createElement('div');
-    div.className = 'empty-msg';
-    div.textContent = 'Corte peças na etapa "1. Corte" para gerar os saquinhos aqui.';
-    bagListEl.appendChild(div);
-    return;
-  }
-
-  detachedBags.forEach((bag) => {
-    const card = document.createElement('div');
-    card.className = 'bag-card' + (bag.isOpen ? ' opened' : '');
-
-    const pct = Math.round((bag.progress || 0) * 100);
-    card.innerHTML = `
-      <div class="bag-top">
-        <span>${bag.title}</span>
-        <span class="bag-status">${bag.isOpen ? 'ABERTO' : `${pct}% RASGO`}</span>
-      </div>
-      <div class="bag-tear-zone">
-        <canvas class="bag-tear-canvas"></canvas>
-        <span class="bag-hint-label">${
-          bag.isOpen ? '✓ Peças liberadas para montagem' : 'Arraste aqui para rasgar o saquinho'
+    detached.forEach((part) => {
+      const isDone = state.preAssembledParts.has(part.id);
+      const isSelected = state.selectedPartId === part.id;
+      const li = document.createElement('li');
+      li.className = 'tray-item' + (!isDone ? ' selectable' : '') + (isSelected ? ' selected' : '');
+      li.innerHTML = `
+        <div class="tray-item-info">
+          <span class="color-swatch" style="background:${part.color}"></span>
+          <span class="tray-item-name">${part.name}</span>
+        </div>
+        <span class="tray-item-status ${isDone ? 'assembled-badge' : ''}">${
+          isDone ? 'PRONTO' : 'ENCAIXAR'
         }</span>
-      </div>
-    `;
-
-    const zone = card.querySelector('.bag-tear-zone');
-    const canvas = card.querySelector('.bag-tear-canvas');
-    requestAnimationFrame(() => drawTearCanvas(canvas, bag));
-
-    const getLocalCoords = (e) => {
-      const r = zone.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
-
-    zone.addEventListener('pointerdown', (e) => {
-      if (bag.isOpen) return;
-      e.stopPropagation();
-      studio.controls.enabled = false;
-      const pt = getLocalCoords(e);
-      prepBagManager.startTear(bag.id, pt.x, pt.y);
-      drawTearCanvas(canvas, bag);
+      `;
+      li.addEventListener('click', () => {
+        if (!isDone) {
+          assemblyManager.selectPrepPart(part.id);
+          renderContextPanel();
+        }
+      });
+      trayList.appendChild(li);
     });
-
-    zone.addEventListener('pointermove', (e) => {
-      if (!prepBagManager.isDragging || prepBagManager.activeBagId !== bag.id) return;
-      e.stopPropagation();
-      const pt = getLocalCoords(e);
-      prepBagManager.moveTear(bag.id, pt.x, pt.y);
-      const statusEl = card.querySelector('.bag-status');
-      if (statusEl && !bag.isOpen) {
-        statusEl.textContent = `${Math.round(bag.progress * 100)}% RASGO`;
-      }
-      drawTearCanvas(canvas, bag);
-    });
-
-    const finishZoneTear = (e) => {
-      if (prepBagManager.activeBagId === bag.id) {
-        e.stopPropagation();
-        prepBagManager.endTear();
-        studio.controls.enabled = true;
-      }
-    };
-
-    zone.addEventListener('pointerup', finishZoneTear);
-    zone.addEventListener('pointercancel', finishZoneTear);
-
-    bagListEl.appendChild(card);
-  });
-}
-
-const prepBagManager = new PrepBagManager(state, {
-  onBagOpened: (bag) => {
-    renderPrepBags();
-    showToast(`✂ Saquinho "${bag.title}" rasgado e aberto!`);
+    return;
   }
-});
+
+  if (state.currentStep === 'assemble') {
+    trayPanel.classList.remove('hidden');
+    if (currentKit.hasPrep) {
+      trayTitleEl.textContent = '3. Montagem Final';
+      traySubtitle.textContent = 'Subconjuntos prontos para encaixar no robô';
+      const subs = currentKit.subAssemblies || [];
+      subs.forEach((sub) => {
+        const isReady = state.completedSubAssemblies.has(sub.id);
+        const isMounted = state.assembledParts.has(sub.id);
+        const isSelected = state.selectedSubAssemblyId === sub.id;
+
+        const li = document.createElement('li');
+        li.className =
+          'tray-item' +
+          (isReady && !isMounted ? ' selectable' : '') +
+          (isSelected ? ' selected' : '');
+
+        let badge = 'PENDENTE';
+        let badgeCls = 'tray-item-status';
+        if (isMounted) {
+          badge = 'MONTADO';
+          badgeCls = 'tray-item-status assembled-badge';
+        } else if (isReady) {
+          badge = 'ENCAIXAR';
+        }
+
+        li.innerHTML = `
+          <div class="tray-item-info">
+            <span class="color-swatch" style="background:#38bdf8"></span>
+            <span class="tray-item-name">${sub.name}</span>
+          </div>
+          <span class="${badgeCls}">${badge}</span>
+        `;
+        li.addEventListener('click', () => {
+          if (isReady && !isMounted) {
+            assemblyManager.selectSubAssembly(sub.id);
+            renderContextPanel();
+          } else if (!isReady) {
+            showToast('Conclua este subconjunto na "2. Pré-montagem" primeiro.');
+          }
+        });
+        trayList.appendChild(li);
+      });
+    } else {
+      trayTitleEl.textContent = '2. Montagem';
+      traySubtitle.textContent = 'Selecione uma peça cortada para encaixar';
+      const detached = allParts.filter((p) => state.detachedParts.has(p.id));
+      if (detached.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'empty-msg';
+        li.textContent = 'Corte peças na etapa "1. Corte" primeiro.';
+        trayList.appendChild(li);
+        return;
+      }
+      detached.forEach((part) => {
+        const isMounted = state.assembledParts.has(part.id);
+        const isSelected = state.selectedPartId === part.id;
+        const li = document.createElement('li');
+        li.className =
+          'tray-item' +
+          (!isMounted ? ' selectable' : '') +
+          (isSelected ? ' selected' : '');
+        li.innerHTML = `
+          <div class="tray-item-info">
+            <span class="color-swatch" style="background:${part.color}"></span>
+            <span class="tray-item-name">${part.name}</span>
+          </div>
+          <span class="tray-item-status ${isMounted ? 'assembled-badge' : ''}">${
+            isMounted ? 'MONTADA' : 'ENCAIXAR'
+          }</span>
+        `;
+        li.addEventListener('click', () => {
+          if (!isMounted) {
+            assemblyManager.selectPart(part.id);
+            renderContextPanel();
+          }
+        });
+        trayList.appendChild(li);
+      });
+    }
+    return;
+  }
+
+  // Etapas de Pintura e Inspeção não exibem bandeja lateral de corte/montagem
+  trayPanel.classList.add('hidden');
+}
 
 const runnerManager = new RunnerManager(
   studio.scene,
@@ -288,10 +296,8 @@ const runnerManager = new RunnerManager(
   {
     onPartDetached: (partData) => {
       cutCountEl.textContent = String(state.detachedParts.size);
-      renderTray();
-      if (state.currentStep === 'prep') renderPrepBags();
-      notifyUiSync();
-      showToast(`✓ ${partData.name} destacada e enviada para a bandeja!`);
+      renderContextPanel();
+      showToast(`✓ ${partData.name} cortada!`);
     }
   }
 );
@@ -304,13 +310,20 @@ const assemblyManager = new AssemblyManager(
   {
     onNotify: showToast,
     onSelectionChange: () => {
-      renderTray();
+      renderContextPanel();
+    },
+    onPrepPartSnapped: (partData) => {
+      renderContextPanel();
+      showToast(`⚙ ${partData.name} encaixada no subconjunto!`);
+    },
+    onSubAssemblyCompleted: (sub) => {
+      renderContextPanel();
+      showToast(`✓ ${sub.name} concluído! Pronto para a montagem final.`);
     },
     onPartAssembled: (partData) => {
       assembledCountEl.textContent = String(state.assembledParts.size);
-      renderTray();
-      notifyUiSync();
-      showToast(`⚙ ${partData.name} encaixada com firmeza (Snap-fit)!`);
+      renderContextPanel();
+      showToast(`⚙ ${partData.name} encaixada!`);
     }
   }
 );
@@ -325,12 +338,10 @@ const paintingManager = new PaintingManager(
     onOrbitLockChange: (locked) => {
       studio.controls.enabled = !locked;
     },
-    onPaintApplied: (partData, detailDesc) => {
-      renderTray();
-      showToast(`🎨 ${partData.name} (${detailDesc})`);
+    onPaintApplied: (label, detailDesc) => {
+      showToast(`🎨 ${label} (${detailDesc})`);
     },
     onPaintChanged: (msg) => {
-      renderTray();
       showToast(msg);
     }
   }
@@ -358,24 +369,17 @@ autoTurnBtn.addEventListener('click', () => {
   showToast(next ? '⟳ Giro automático ativado.' : 'Giro automático pausado.');
 });
 
-toggleHudBtn.addEventListener('click', () => {
-  setCleanHud(true);
-});
-
-restoreHudBtn.addEventListener('click', () => {
-  setCleanHud(false);
-});
+toggleHudBtn.addEventListener('click', () => setCleanHud(true));
+restoreHudBtn.addEventListener('click', () => setCleanHud(false));
 
 function syncPaintToolLabel() {
   if (state.currentStep !== 'paint') return;
   if (state.activeTool === 'airbrush') {
     activeToolLabel.textContent = 'Aerógrafo (Peça Inteira)';
-    controlsHint.textContent =
-      'Toque numa peça montada para pintar a peça inteira • Arraste para orbitar';
+    controlsHint.textContent = 'Toque numa parte montada para pintar por inteiro • Arraste para orbitar';
   } else {
     activeToolLabel.textContent = 'Pincel (Detalhes)';
-    controlsHint.textContent =
-      'Toque ou arraste sobre a peça para pintar detalhes • Arraste fora para orbitar';
+    controlsHint.textContent = 'Toque ou arraste sobre a peça para pintar detalhes • Arraste para orbitar';
   }
 }
 
@@ -424,32 +428,30 @@ function buildPaintControls() {
     syncPaintToolLabel();
   });
 
-  undoPaintBtn.addEventListener('click', () => {
-    paintingManager.undoPaint();
-  });
-
-  resetPaintBtn.addEventListener('click', () => {
-    paintingManager.resetAllPaint();
-  });
+  undoPaintBtn.addEventListener('click', () => paintingManager.undoPaint());
+  resetPaintBtn.addEventListener('click', () => paintingManager.resetAllPaint());
 }
 
 buildPaintControls();
 
 function setStep(step) {
+  if (step === 'prep' && !currentKit.hasPrep) {
+    step = 'assemble';
+  }
+
   if ((step === 'paint' || step === 'pose') && state.assembledParts.size === 0) {
-    showToast('Encaixe pelo menos 1 peça na Etapa 2 antes de avançar.');
+    showToast('Encaixe pelo menos 1 parte na montagem antes de avançar.');
     return;
   }
 
   state.currentStep = step;
   setCleanHud(false);
-
-  stepButtons.forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.step === step);
-  });
+  renderStepBar();
+  renderRunnerSelector();
 
   toolDot.classList.remove('assemble-mode', 'paint-mode', 'inspect-mode');
   paintPanel.classList.add('hidden');
+  inspectPanel.classList.add('hidden');
   studio.controls.enabled = true;
 
   if (step === 'cut') {
@@ -460,33 +462,29 @@ function setStep(step) {
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
     activeToolLabel.textContent = 'Alicate de Precisão';
-    traySubtitle.textContent = `Peças destacadas da cartela ${currentKit.runners[0].label}`;
-    controlsHint.textContent =
-      'Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom';
+    controlsHint.textContent = 'Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom';
   } else if (step === 'prep') {
-    state.activeTool = 'bag-opener';
+    state.activeTool = 'sub-snap';
     runnerManager.runnerGroup.visible = false;
-    assemblyManager.setActive(false);
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
-    activeToolLabel.textContent = 'Pré-Montagem (Saquinhos)';
-    traySubtitle.textContent = 'Peças organizadas por saquinho';
-    controlsHint.textContent =
-      'Arraste sobre os saquinhos para rasgar e abrir • Depois vá para 2. Montagem';
-    renderPrepBags();
+    toolDot.classList.add('assemble-mode');
+    activeToolLabel.textContent = 'Pré-Montagem de Subpeças';
+    controlsHint.textContent = 'Escolha uma pecinha cortada na lista → toque na silhueta azul';
+    assemblyManager.setMode('prep');
+    assemblyManager.setActive(true);
   } else if (step === 'assemble') {
     state.activeTool = 'snapfit';
     runnerManager.runnerGroup.visible = false;
-    assemblyManager.setActive(true);
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
     toolDot.classList.add('assemble-mode');
     activeToolLabel.textContent = 'Encaixe Snap-Fit';
-    traySubtitle.textContent = 'Clique numa peça cortada para ver o guia';
-    controlsHint.textContent =
-      'Selecione na bandeja → clique na guia azul para encaixar • Arraste para orbitar';
+    controlsHint.textContent = 'Selecione na lista → toque na silhueta azul para encaixar';
+    assemblyManager.setMode('final');
+    assemblyManager.setActive(true);
   } else if (step === 'paint') {
     state.activeTool = state.activeTool === 'airbrush' ? 'airbrush' : 'brush';
     runnerManager.runnerGroup.visible = false;
@@ -497,22 +495,20 @@ function setStep(step) {
     autoTurnBtn.classList.remove('active');
     toolDot.classList.add('paint-mode');
     syncPaintToolLabel();
-    traySubtitle.textContent = 'Peças montadas';
   } else if (step === 'pose') {
     state.activeTool = 'inspect';
     runnerManager.runnerGroup.visible = false;
     assemblyManager.setActive(false);
     paintingManager.setActive(false);
     showcaseManager.setActive(true);
+    inspectPanel.classList.remove('hidden');
     toolDot.classList.add('inspect-mode');
     activeToolLabel.textContent = 'Inspeção 3D';
-    controlsHint.textContent =
-      'Arraste para girar a câmera • Pinça/Scroll para zoom • Use ↺ Câmera para recentralizar';
+    controlsHint.textContent = 'Arraste para girar • Pinça/Scroll para zoom • Use ↺ Câmera para centralizar';
     frameModelForMobile();
   }
 
-  renderTray();
-  notifyUiSync();
+  renderContextPanel();
 }
 
 function loadKitIntoStudio(kit) {
@@ -520,9 +516,8 @@ function loadKitIntoStudio(kit) {
   resetState();
   cutCountEl.textContent = '0';
   assembledCountEl.textContent = '0';
-  const total = getAllParts().length;
-  totalCountEl.textContent = String(total);
-  totalAssembledCountEl.textContent = String(total);
+  totalCountEl.textContent = String(getAllParts().length);
+  totalAssembledCountEl.textContent = String(getFinalTargetCount());
 
   activeKitBadge.textContent = kit.id.toUpperCase();
   activeKitTitle.textContent = kit.name;
@@ -531,7 +526,6 @@ function loadKitIntoStudio(kit) {
   assemblyManager.loadKit(kit);
   paintingManager.loadKit(kit);
   showcaseManager.loadKit(kit);
-  prepBagManager.buildBagsFromKit(kit);
 
   libraryScreen.classList.add('hidden');
   hudTop.classList.remove('hidden');
@@ -545,13 +539,17 @@ function openLibrary() {
   libraryScreen.classList.remove('hidden');
   hudTop.classList.add('hidden');
   hudBottom.classList.add('hidden');
-  notifyUiSync();
+  runnerSelectorEl.classList.add('hidden');
+  trayPanel.classList.add('hidden');
+  paintPanel.classList.add('hidden');
+  inspectPanel.classList.add('hidden');
 }
 
 function renderKitCatalog() {
   kitCatalogEl.innerHTML = '';
   KITS.forEach((kit) => {
     const partCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+    const runnerCount = kit.runners.length;
     const card = document.createElement('article');
     card.className = 'kit-card';
     card.innerHTML = `
@@ -559,7 +557,7 @@ function renderKitCatalog() {
         <span class="kit-tier-tag ${kit.tier === 'advanced' ? 'advanced' : ''}">${kit.badge}</span>
         <h3>${kit.name}</h3>
         <p>${kit.summary}</p>
-        <div class="kit-meta">Cartela ${kit.runners[0].label} • ${partCount} peças</div>
+        <div class="kit-meta">${runnerCount} cartela(s) • ${partCount} peças</div>
       </div>
       <button type="button" class="kit-open-btn">Abrir Kit na Bancada</button>
     `;
@@ -571,13 +569,6 @@ function renderKitCatalog() {
 }
 
 openLibraryBtn.addEventListener('click', openLibrary);
-
-stepButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    if (btn.disabled) return;
-    setStep(btn.dataset.step);
-  });
-});
 
 resetCamBtn.addEventListener('click', () => {
   if (state.currentStep === 'pose') {
