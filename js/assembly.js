@@ -93,33 +93,46 @@ export function buildPartMesh(partData, options = {}) {
   const cast = !ghost;
   const rec = !ghost;
 
+  // Pivôs calibrados em torno do socket de cada peça para alinhamento frontal, lateral e traseiro
   if (partData.geometryType === 'innerFrame') {
     const mat = makeMat(partData.color, partData.roughness, partData.metalness);
     const darkJoint = makeMat('#1e293b', 0.45, 0.45);
     const accent = makeMat('#dc2626', 0.35, 0.15);
 
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.72), mat);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.54), mat);
+    core.position.set(0, 0.04, 0);
     core.castShadow = cast;
     core.receiveShadow = rec;
     group.add(core);
 
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.84, 0.36), darkJoint);
-    spine.position.set(0, 0.04, -0.22);
-    spine.castShadow = cast;
-    group.add(spine);
+    const backPack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.48, 0.24), darkJoint);
+    backPack.position.set(0, 0.06, -0.34);
+    backPack.castShadow = cast;
+    backPack.receiveShadow = rec;
+    group.add(backPack);
 
-    const neckPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.34, 16), darkJoint);
-    neckPost.position.set(0, 0.5, 0.04);
+    const thrusterL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.16, 14), mat);
+    thrusterL.rotation.x = Math.PI / 2;
+    thrusterL.position.set(-0.2, 0.02, -0.48);
+    thrusterL.castShadow = cast;
+    group.add(thrusterL);
+
+    const thrusterR = thrusterL.clone();
+    thrusterR.position.x = 0.2;
+    group.add(thrusterR);
+
+    const neckPost = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.22, 16), darkJoint);
+    neckPost.position.set(0, 0.36, 0.02);
     neckPost.castShadow = cast;
     group.add(neckPost);
 
-    const reactor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.14), accent);
-    reactor.position.set(0, 0.08, 0.36);
+    const reactor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.12), accent);
+    reactor.position.set(0, 0.05, 0.28);
     reactor.castShadow = cast;
     group.add(reactor);
 
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.22, 20), darkJoint);
-    waist.position.set(0, -0.44, 0);
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.18, 20), darkJoint);
+    waist.position.set(0, -0.32, 0);
     waist.castShadow = cast;
     group.add(waist);
   } else if (partData.geometryType === 'chestPlate') {
@@ -127,29 +140,30 @@ export function buildPartMesh(partData, options = {}) {
     const trim = makeMat('#f8fafc', 0.32, 0.08);
     const ventMat = makeMat('#facc15', 0.35, 0.15);
 
-    const upperChest = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.34, 0.42), mat);
-    upperChest.position.set(0, 0.12, 0.02);
+    const upperChest = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.28, 0.26), mat);
+    upperChest.position.set(0, 0.1, 0);
     upperChest.castShadow = cast;
     upperChest.receiveShadow = rec;
     group.add(upperChest);
 
-    const lowerAbdomen = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.28, 0.36), mat);
-    lowerAbdomen.position.set(0, -0.16, -0.02);
+    const lowerAbdomen = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.22), mat);
+    lowerAbdomen.position.set(0, -0.14, -0.02);
     lowerAbdomen.castShadow = cast;
+    lowerAbdomen.receiveShadow = rec;
     group.add(lowerAbdomen);
 
-    const collarPlate = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.32), trim);
-    collarPlate.position.set(0, 0.32, 0.05);
+    const collarPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.22), trim);
+    collarPlate.position.set(0, 0.27, -0.04);
     collarPlate.castShadow = cast;
     group.add(collarPlate);
 
-    const intakeL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.16), ventMat);
-    intakeL.position.set(-0.38, 0.14, 0.22);
+    const intakeL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.1), ventMat);
+    intakeL.position.set(-0.32, 0.11, 0.14);
     intakeL.castShadow = cast;
     group.add(intakeL);
 
     const intakeR = intakeL.clone();
-    intakeR.position.x = 0.38;
+    intakeR.position.x = 0.32;
     group.add(intakeR);
   } else if (partData.geometryType === 'visorShield') {
     const mat = makeMat(partData.color, partData.roughness, partData.metalness);
@@ -157,84 +171,83 @@ export function buildPartMesh(partData, options = {}) {
     const crestMat = makeMat('#dc2626', 0.3, 0.15);
     const chinMat = makeMat('#334155', 0.45, 0.3);
 
-    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.62), mat);
+    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.48), mat);
+    helmet.position.set(0, 0, 0);
     helmet.castShadow = cast;
     helmet.receiveShadow = rec;
     group.add(helmet);
 
-    const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.44), chinMat);
-    cheekL.position.set(-0.28, -0.1, 0.08);
+    const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.34), chinMat);
+    cheekL.position.set(-0.23, -0.08, 0.06);
     cheekL.castShadow = cast;
     group.add(cheekL);
 
     const cheekR = cheekL.clone();
-    cheekR.position.x = 0.28;
+    cheekR.position.x = 0.23;
     group.add(cheekR);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.11, 0.12), visorMat);
-    visor.position.set(0, 0.02, 0.31);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.09, 0.08), visorMat);
+    visor.position.set(0, 0.02, 0.25);
     group.add(visor);
 
-    const vFinCenter = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.26), crestMat);
-    vFinCenter.position.set(0, 0.28, 0.22);
-    vFinCenter.rotation.x = 0.25;
+    const vFinCenter = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.2), crestMat);
+    vFinCenter.position.set(0, 0.23, 0.16);
+    vFinCenter.rotation.x = 0.22;
     vFinCenter.castShadow = cast;
     group.add(vFinCenter);
 
-    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.08), crestMat);
-    finL.position.set(-0.22, 0.3, 0.32);
-    finL.rotation.z = 0.55;
-    finL.rotation.x = 0.3;
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.065), crestMat);
+    finL.position.set(-0.18, 0.24, 0.24);
+    finL.rotation.z = 0.52;
+    finL.rotation.x = 0.26;
     finL.castShadow = cast;
     group.add(finL);
 
     const finR = finL.clone();
-    finR.position.x = 0.22;
-    finR.rotation.z = -0.55;
+    finR.position.x = 0.18;
+    finR.rotation.z = -0.52;
     group.add(finR);
   } else if (partData.geometryType === 'armsUnit') {
     const armorMat = makeMat(partData.color, partData.roughness, partData.metalness);
     const jointMat = makeMat('#334155', 0.45, 0.35);
     const forearmMat = makeMat('#e2e8f0', 0.36, 0.12);
 
+    // Encaixa direto nas laterais do torso em y = 2.34
     [-1, 1].forEach((side) => {
       const armGroup = new THREE.Group();
-      armGroup.position.set(side * 0.82, 0, 0);
+      armGroup.position.set(side * 0.58, 0, 0);
 
-      // Ombreira em camadas
-      const shoulderMain = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.52), armorMat);
-      shoulderMain.position.set(side * 0.08, 0.06, 0);
-      shoulderMain.rotation.z = -side * 0.18;
+      const shoulderMain = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), armorMat);
+      shoulderMain.position.set(side * 0.06, 0.02, 0);
+      shoulderMain.rotation.z = -side * 0.14;
       shoulderMain.castShadow = cast;
       shoulderMain.receiveShadow = rec;
       armGroup.add(shoulderMain);
 
-      const shoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.56), jointMat);
-      shoulderCap.position.set(side * 0.11, 0.24, 0);
-      shoulderCap.rotation.z = -side * 0.18;
+      const shoulderCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.46), jointMat);
+      shoulderCap.position.set(side * 0.08, 0.18, 0);
+      shoulderCap.rotation.z = -side * 0.14;
       shoulderCap.castShadow = cast;
       armGroup.add(shoulderCap);
 
-      // Braço superior + cotovelo
-      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.34, 14), jointMat);
-      upperArm.position.set(side * 0.12, -0.22, 0);
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.28, 14), jointMat);
+      upperArm.position.set(side * 0.09, -0.22, 0);
       upperArm.castShadow = cast;
       armGroup.add(upperArm);
 
-      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), jointMat);
-      elbow.position.set(side * 0.12, -0.4, 0.02);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), jointMat);
+      elbow.position.set(side * 0.09, -0.37, 0.02);
       armGroup.add(elbow);
 
-      // Antebraço com placa de armadura
-      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.3), forearmMat);
-      forearm.position.set(side * 0.12, -0.64, 0.06);
-      forearm.rotation.x = -0.16;
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.25), forearmMat);
+      forearm.position.set(side * 0.09, -0.56, 0.04);
+      forearm.rotation.x = -0.1;
       forearm.castShadow = cast;
       forearm.receiveShadow = rec;
       armGroup.add(forearm);
 
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.2), jointMat);
-      hand.position.set(side * 0.12, -0.88, 0.1);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.13, 0.17), jointMat);
+      hand.position.set(side * 0.09, -0.76, 0.06);
       hand.castShadow = cast;
       armGroup.add(hand);
 
@@ -245,55 +258,59 @@ export function buildPartMesh(partData, options = {}) {
     const frameMat = makeMat('#334155', 0.45, 0.35);
     const accentMat = makeMat('#2563eb', 0.36, 0.1);
 
-    // Cintura / saia frontal
-    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.52), frameMat);
-    pelvis.position.set(0, 0.22, 0);
+    // Em socket y = 1.48, topo da cintura toca o torso em y = 1.82 e sola do pé fica em y = 0.54 (sobre a base)
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.2, 0.44), frameMat);
+    pelvis.position.set(0, 0.26, 0);
     pelvis.castShadow = cast;
+    pelvis.receiveShadow = rec;
     group.add(pelvis);
 
-    const skirtL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.12), accentMat);
-    skirtL.position.set(-0.2, 0.14, 0.28);
-    skirtL.rotation.x = -0.22;
-    skirtL.castShadow = cast;
-    group.add(skirtL);
+    const skirtFrontL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), accentMat);
+    skirtFrontL.position.set(-0.18, 0.17, 0.24);
+    skirtFrontL.rotation.x = -0.14;
+    skirtFrontL.castShadow = cast;
+    group.add(skirtFrontL);
 
-    const skirtR = skirtL.clone();
-    skirtR.position.x = 0.2;
-    group.add(skirtR);
+    const skirtFrontR = skirtFrontL.clone();
+    skirtFrontR.position.x = 0.18;
+    group.add(skirtFrontR);
+
+    const skirtBack = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.2, 0.1), frameMat);
+    skirtBack.position.set(0, 0.17, -0.24);
+    skirtBack.rotation.x = 0.12;
+    skirtBack.castShadow = cast;
+    group.add(skirtBack);
 
     [-1, 1].forEach((side) => {
       const legGroup = new THREE.Group();
-      legGroup.position.set(side * 0.34, 0, 0);
+      legGroup.position.set(side * 0.28, 0, 0);
 
-      // Coxa
-      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.32), legArmor);
-      thigh.position.set(0, -0.06, 0.02);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.26), legArmor);
+      thigh.position.set(0, -0.02, 0);
       thigh.castShadow = cast;
       thigh.receiveShadow = rec;
       legGroup.add(thigh);
 
-      // Joelheira em destaque
-      const knee = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.16), accentMat);
-      knee.position.set(0, -0.28, 0.2);
-      knee.rotation.x = -0.2;
+      const knee = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.13), accentMat);
+      knee.position.set(0, -0.2, 0.15);
+      knee.rotation.x = -0.12;
       knee.castShadow = cast;
       legGroup.add(knee);
 
-      // Canela com relevo
-      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.4), legArmor);
-      shin.position.set(0, -0.56, 0.02);
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.44, 0.32), legArmor);
+      shin.position.set(0, -0.44, 0);
       shin.castShadow = cast;
       shin.receiveShadow = rec;
       legGroup.add(shin);
 
-      const ankleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.36), frameMat);
-      ankleGuard.position.set(0, -0.82, 0.04);
+      const ankleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.3), frameMat);
+      ankleGuard.position.set(0, -0.7, 0.02);
       ankleGuard.castShadow = cast;
       legGroup.add(ankleGuard);
 
-      // Pé largo e estável
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.62), accentMat);
-      foot.position.set(0, -0.92, 0.14);
+      // Sola em -0.94 => 1.48 - 0.94 = 0.54 (apoiada exatamente na base)
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.52), accentMat);
+      foot.position.set(0, -0.87, 0.08);
       foot.castShadow = cast;
       foot.receiveShadow = rec;
       legGroup.add(foot);
@@ -356,9 +373,10 @@ export class AssemblyManager {
       roughness: 0.45,
       metalness: 0.35
     });
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.45, 20), columnMat);
-    column.position.y = 0.32;
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.42, 24), columnMat);
+    column.position.y = 0.33;
     column.castShadow = true;
+    column.receiveShadow = true;
     this.rigGroup.add(column);
   }
 
@@ -493,8 +511,8 @@ export class AssemblyManager {
     }
 
     const mesh = buildPartMesh(partData, { ghost: false });
-    mesh.position.set(socket.x, socket.y + 0.45, socket.z + 0.35);
-    mesh.scale.setScalar(1.12);
+    mesh.position.set(socket.x, socket.y + 0.35, socket.z + 0.25);
+    mesh.scale.setScalar(1.08);
 
     this.assembledGroup.add(mesh);
     this.assembledMeshes.set(partId, mesh);
@@ -578,7 +596,7 @@ export class AssemblyManager {
       const eased = 1 - Math.pow(1 - t, 3);
 
       anim.mesh.position.lerp(anim.targetPos, eased);
-      const scaleVal = 1.12 - 0.12 * eased;
+      const scaleVal = 1.08 - 0.08 * eased;
       anim.mesh.scale.setScalar(scaleVal);
 
       if (t >= 1) {
