@@ -24,7 +24,7 @@
       <div class="library-header">
         <span class="badge">MECHA STUDIO</span>
         <h2>Biblioteca de Kits</h2>
-        <p>Escolha um kit para iniciar na bancada. O RX-01 é o kit inicial simples; o MG-02 traz subpeças detalhadas.</p>
+        <p>RX-01 inicia direto na montagem; MG-02 possui várias cartelas, pré-montagem por subpeças e montagem final completa.</p>
       </div>
 
       <div id="kit-catalog" class="kit-grid"></div>
@@ -55,27 +55,13 @@
       </div>
     </div>
 
-    <nav class="step-bar" aria-label="Etapas da montagem">
-      <button class="step-btn active" type="button" data-step="cut">1. Corte</button>
-      <button class="step-btn" type="button" data-step="prep">1.5. Pré-Mont.</button>
-      <button class="step-btn" type="button" data-step="assemble">2. Montagem</button>
-      <button class="step-btn" type="button" data-step="paint">3. Pintura</button>
-      <button class="step-btn" type="button" data-step="pose">4. Inspeção</button>
-    </nav>
+    <nav id="step-bar" class="step-bar" aria-label="Etapas da montagem"></nav>
   </header>
 
-  <!-- Painel de Pré-Montagem / Saquinhos Plásticos -->
-  <section id="prep-panel" class="prep-panel hidden" aria-label="Pré-Montagem e Saquinhos">
-    <div class="prep-header">
-      <div>
-        <h2>Pré-Montagem • Saquinhos</h2>
-        <span class="prep-subtitle">Arraste o dedo/cursor sobre cada saquinho para rasgar e abrir</span>
-      </div>
-    </div>
-    <div id="bag-list" class="bag-list"></div>
-  </section>
+  <!-- Seletor de Cartelas (Apenas na Etapa 1. Corte) -->
+  <section id="runner-selector" class="runner-selector hidden" aria-label="Inventário de Cartelas"></section>
 
-  <!-- Painel de Inspeção (Etapa 4) -->
+  <!-- Painel de Inspeção (Última Etapa) -->
   <section id="inspect-panel" class="inspect-panel hidden" aria-label="Controles de Inspeção">
     <div class="inspect-header">
       <span class="inspect-pill">Modo Inspeção 3D</span>
@@ -90,83 +76,46 @@
     </div>
   </section>
 
-  <!-- Botão flutuante para restaurar HUD quando estiver em Tela Limpa -->
   <button id="btn-restore-hud" class="restore-hud-btn hidden" type="button" title="Mostrar interface">
     ☰ Mostrar HUD
   </button>
 
-  <!-- Painel de Pintura (Etapa 3) -->
+  <!-- Painel de Pintura (Etapa de Pintura) -->
   <section id="paint-panel" class="paint-panel hidden" aria-label="Ferramentas de Pintura">
     <div class="paint-header">
       <h2>Pintura</h2>
-      <div class="paint-header-controls">
-        <div class="paint-mode-switch">
-          <button id="btn-mode-brush" class="mini-mode-btn active" type="button" title="Pinta partezinhas e detalhes">Pincel</button>
-          <button id="btn-mode-airbrush" class="mini-mode-btn" type="button" title="Pinta a peça inteira">Aerógrafo</button>
-        </div>
-        <button
-          id="btn-toggle-paint"
-          class="panel-toggle-btn"
-          type="button"
-          aria-expanded="true"
-          aria-controls="paint-body"
-          title="Minimizar ou expandir pintura"
-        >
-          −
-        </button>
+      <div class="paint-mode-switch">
+        <button id="btn-mode-brush" class="mini-mode-btn active" type="button" title="Pinta detalhes">Pincel</button>
+        <button id="btn-mode-airbrush" class="mini-mode-btn" type="button" title="Pinta peça inteira">Aerógrafo</button>
       </div>
     </div>
 
-    <div id="paint-body" class="paint-body">
-      <div class="paint-group">
-        <span class="paint-label">Acabamento</span>
-        <div id="paint-finishes" class="finish-row"></div>
-      </div>
+    <div class="paint-group">
+      <span class="paint-label">Acabamento</span>
+      <div id="paint-finishes" class="finish-row"></div>
+    </div>
 
-      <div class="paint-group">
-        <span class="paint-label">Cores</span>
-        <div id="paint-swatches" class="swatch-grid"></div>
-      </div>
+    <div class="paint-group">
+      <span class="paint-label">Cores</span>
+      <div id="paint-swatches" class="swatch-grid"></div>
+    </div>
 
-      <div class="paint-actions">
-        <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
-        <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
-      </div>
+    <div class="paint-actions">
+      <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
+      <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
     </div>
   </section>
 
-  <!-- Bandeja de Peças (Visível em 1. Corte, 1.5. Pré-Mont. e 2. Montagem) -->
-  <aside id="tray-panel" class="tray-panel hidden" aria-label="Bandeja de Peças">
+  <!-- Painel Lateral Contexto da Etapa (Corte / Pré-montagem / Montagem) -->
+  <aside id="tray-panel" class="tray-panel hidden" aria-label="Painel de Peças e Montagem">
     <div class="tray-header">
       <div class="tray-title-group">
-        <h2>Bandeja de Peças</h2>
-        <span id="tray-subtitle" class="tray-subtitle">Peças destacadas da cartela</span>
+        <h2 id="tray-title">Peças Cortadas</h2>
+        <span id="tray-subtitle" class="tray-subtitle">Selecione para prosseguir</span>
       </div>
-      <button
-        id="btn-toggle-tray"
-        class="panel-toggle-btn"
-        type="button"
-        aria-expanded="true"
-        aria-controls="tray-body"
-        title="Minimizar ou expandir bandeja"
-      >
-        −
-      </button>
     </div>
 
-    <button
-      id="btn-go-assemble"
-      class="go-assemble-btn hidden"
-      type="button"
-    >
-      ⚙ Ir para Montagem
-    </button>
-
-    <div id="tray-body" class="tray-body">
-      <ul id="parts-tray" class="parts-list">
-        <li class="empty-msg">Clique nos pinos laranja para cortar com o alicate.</li>
-      </ul>
-    </div>
+    <ul id="parts-tray" class="parts-list"></ul>
   </aside>
 
   <!-- Dica de Controles (Rodapé) -->
@@ -176,139 +125,13 @@
       <span>Ferramenta: <strong id="active-tool-label">Alicate de Precisão</strong></span>
     </div>
     <div id="controls-hint" class="controls-hint">
-      Clique nos pinos para cortar • Arraste para orbitar • Scroll para zoom • Shift + Arraste para mover
+      Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom
     </div>
   </footer>
 
   <!-- Toast de Feedback -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script>
-    (function () {
-      const trayPanel = document.getElementById('tray-panel');
-      const toggleTrayBtn = document.getElementById('btn-toggle-tray');
-      const trayBody = document.getElementById('tray-body');
-
-      const paintPanel = document.getElementById('paint-panel');
-      const togglePaintBtn = document.getElementById('btn-toggle-paint');
-      const paintBody = document.getElementById('paint-body');
-
-      const prepPanel = document.getElementById('prep-panel');
-      const inspectPanel = document.getElementById('inspect-panel');
-      const libraryScreen = document.getElementById('library-screen');
-      const cutCountEl = document.getElementById('cut-count');
-      const assembledCountEl = document.getElementById('assembled-count');
-      const goAssembleBtn = document.getElementById('btn-go-assemble');
-      const assembleStepBtn = document.querySelector('.step-btn[data-step="assemble"]');
-      const paintStepBtn = document.querySelector('.step-btn[data-step="paint"]');
-      const poseStepBtn = document.querySelector('.step-btn[data-step="pose"]');
-      const prepStepBtn = document.querySelector('.step-btn[data-step="prep"]');
-      const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
-
-      function setTrayCollapsed(collapsed) {
-        if (!trayPanel || !toggleTrayBtn || !trayBody) return;
-        trayPanel.classList.toggle('collapsed', collapsed);
-        trayBody.hidden = collapsed;
-        trayBody.style.display = collapsed ? 'none' : '';
-        toggleTrayBtn.setAttribute('aria-expanded', String(!collapsed));
-        toggleTrayBtn.textContent = collapsed ? '+' : '−';
-      }
-
-      function setPaintCollapsed(collapsed) {
-        if (!paintPanel || !togglePaintBtn || !paintBody) return;
-        paintPanel.classList.toggle('collapsed', collapsed);
-        paintBody.hidden = collapsed;
-        paintBody.style.display = collapsed ? 'none' : '';
-        togglePaintBtn.setAttribute('aria-expanded', String(!collapsed));
-        togglePaintBtn.textContent = collapsed ? '+' : '−';
-      }
-
-      function syncStepAndAssembleState() {
-        const isLibraryOpen = libraryScreen && !libraryScreen.classList.contains('hidden');
-        const cutCount = Number(cutCountEl ? cutCountEl.textContent : 0);
-        const assembledCount = Number(assembledCountEl ? assembledCountEl.textContent : 0);
-        const hasUnassembledCutParts = cutCount > assembledCount;
-        const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
-        const isInPaintStep = paintStepBtn && paintStepBtn.classList.contains('active');
-        const isInPoseStep = poseStepBtn && poseStepBtn.classList.contains('active');
-        const isInPrepStep = prepStepBtn && prepStepBtn.classList.contains('active');
-
-        const hideTray = isLibraryOpen || isInPaintStep || isInPoseStep;
-        if (trayPanel) {
-          trayPanel.classList.toggle('hidden', hideTray);
-          trayPanel.hidden = hideTray;
-          trayPanel.style.display = hideTray ? 'none' : '';
-        }
-
-        if (prepPanel) {
-          prepPanel.classList.toggle('hidden', isLibraryOpen || !isInPrepStep);
-        }
-
-        if (inspectPanel) {
-          inspectPanel.classList.toggle('hidden', isLibraryOpen || !isInPoseStep);
-        }
-
-        if (isInPaintStep) {
-          setPaintCollapsed(false);
-        }
-
-        if (assembleStepBtn) {
-          assembleStepBtn.classList.toggle(
-            'ready-pulse',
-            !isLibraryOpen && hasUnassembledCutParts && !isInAssembleStep && !isInPoseStep
-          );
-        }
-
-        if (goAssembleBtn) {
-          const showGoAssemble =
-            !isLibraryOpen && hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep && !isInPoseStep;
-          goAssembleBtn.classList.toggle('hidden', !showGoAssemble);
-        }
-      }
-
-      if (goAssembleBtn && assembleStepBtn) {
-        goAssembleBtn.addEventListener('click', function () {
-          assembleStepBtn.click();
-          setTimeout(syncStepAndAssembleState, 0);
-        });
-      }
-
-      [cutStepBtn, prepStepBtn, assembleStepBtn, paintStepBtn, poseStepBtn].forEach(function (btn) {
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-          setTimeout(syncStepAndAssembleState, 0);
-        });
-      });
-
-      if (toggleTrayBtn) {
-        toggleTrayBtn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          const isCollapsed = trayPanel.classList.contains('collapsed');
-          setTrayCollapsed(!isCollapsed);
-        });
-      }
-
-      if (togglePaintBtn) {
-        togglePaintBtn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          const isCollapsed = paintPanel.classList.contains('collapsed');
-          setPaintCollapsed(!isCollapsed);
-        });
-      }
-
-      window.__mechaSyncUi = syncStepAndAssembleState;
-
-      if (window.innerWidth <= 768) {
-        setTrayCollapsed(true);
-      } else {
-        setTrayCollapsed(false);
-      }
-      setPaintCollapsed(false);
-      syncStepAndAssembleState();
-    })();
-  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
