@@ -90,6 +90,11 @@ html, body {
   transition: all 0.15s ease;
 }
 
+.step-btn:hover:not(:disabled) {
+  background: rgba(15, 118, 110, 0.1);
+  color: #0f766e;
+}
+
 .step-btn.active {
   background: #0f766e;
   color: #ffffff;
@@ -144,7 +149,7 @@ html, body {
   position: fixed;
   top: 76px;
   right: 16px;
-  width: 240px;
+  width: 256px;
   max-height: calc(100vh - 150px);
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(10px);
@@ -167,6 +172,8 @@ html, body {
 .tray-subtitle {
   font-size: 11px;
   color: #64748b;
+  display: block;
+  margin-top: 2px;
 }
 
 .parts-list {
@@ -197,13 +204,36 @@ html, body {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   font-size: 12px;
+  transition: all 0.15s ease;
   animation: popIn 0.25s ease;
+}
+
+.tray-item.selectable {
+  cursor: pointer;
+}
+
+.tray-item.selectable:hover {
+  border-color: #0f766e;
+  background: #f0fdfa;
+}
+
+.tray-item.selected {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.22);
+}
+
+.tray-item.assembled {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  opacity: 0.85;
 }
 
 .tray-item-info {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .color-swatch {
@@ -217,6 +247,9 @@ html, body {
 .tray-item-name {
   font-weight: 600;
   color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tray-item-status {
@@ -226,6 +259,12 @@ html, body {
   background: #ccfbf1;
   padding: 2px 6px;
   border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tray-item-status.assembled-badge {
+  color: #1d4ed8;
+  background: #dbeafe;
 }
 
 @keyframes popIn {
@@ -277,6 +316,11 @@ html, body {
   border-radius: 50%;
   background: #f97316;
   box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.22);
+}
+
+.tool-badge .dot.assemble-mode {
+  background: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.22);
 }
 
 /* Toast */
