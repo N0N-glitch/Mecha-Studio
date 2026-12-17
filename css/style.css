@@ -200,12 +200,36 @@ body {
   transform: scale(0.98);
 }
 
+/* Botão de minimizar/expandir compartilhado */
+.panel-toggle-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.panel-toggle-btn:hover {
+  background: #334155;
+  border-color: #38bdf8;
+}
+
 /* Painel de Pintura */
 .paint-panel {
   position: fixed;
   top: 118px;
   left: 12px;
-  width: 248px;
+  width: 256px;
   max-width: calc(100vw - 24px);
   border-radius: 14px;
   padding: 12px;
@@ -213,17 +237,23 @@ body {
   flex-direction: column;
   gap: 10px;
   z-index: 16;
+  transition: top 0.2s ease, bottom 0.2s ease, padding 0.2s ease;
 }
 
 .paint-panel.hidden {
   display: none;
 }
 
+.paint-panel.collapsed {
+  gap: 0;
+  padding: 8px 12px;
+}
+
 .paint-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .paint-header h2 {
@@ -232,9 +262,21 @@ body {
   color: #f8fafc;
 }
 
+.paint-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paint-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .paint-mode-switch {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   background: rgba(30, 41, 59, 0.9);
   padding: 3px;
   border-radius: 8px;
@@ -247,7 +289,7 @@ body {
   color: #cbd5e1;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 8px;
+  padding: 4px 7px;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -349,7 +391,12 @@ body {
   flex-direction: column;
   gap: 8px;
   z-index: 15;
-  transition: width 0.2s ease, padding 0.2s ease, border-radius 0.2s ease;
+  transition: width 0.2s ease, padding 0.2s ease, gap 0.2s ease, border-radius 0.2s ease;
+}
+
+.tray-panel.collapsed {
+  gap: 0;
+  padding: 8px 12px;
 }
 
 .tray-header {
@@ -377,29 +424,6 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.tray-toggle-btn {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(30, 41, 59, 0.9);
-  color: #f8fafc;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.tray-toggle-btn:hover {
-  background: #334155;
-  border-color: #38bdf8;
 }
 
 .go-assemble-btn {
@@ -675,8 +699,10 @@ body {
     font-size: 11px;
   }
 
+  /* Quando a bandeja recolhe na pintura, o painel desce para liberar o centro 3D */
   .paint-panel {
-    top: 146px;
+    top: auto;
+    bottom: 104px;
     left: 8px;
     right: 8px;
     width: auto;
@@ -684,6 +710,14 @@ body {
     padding: 8px 10px;
     gap: 7px;
     border-radius: 12px;
+  }
+
+  .paint-panel:not(.tray-collapsed) {
+    bottom: 152px;
+  }
+
+  .paint-panel.collapsed {
+    padding: 6px 10px;
   }
 
   .swatch-grid {
@@ -695,6 +729,7 @@ body {
     height: 26px;
   }
 
+  /* Bandeja compacta e recolhível sem cobrir o centro 3D */
   .tray-panel {
     top: auto;
     bottom: 54px;
@@ -722,7 +757,7 @@ body {
     font-size: 10px;
   }
 
-  .tray-toggle-btn {
+  .panel-toggle-btn {
     width: 36px;
     height: 36px;
     min-width: 36px;
@@ -754,7 +789,7 @@ body {
   }
 
   .toast {
-    bottom: 104px;
+    bottom: 148px;
     font-size: 11px;
     padding: 8px 14px;
   }
@@ -791,7 +826,9 @@ body {
 
   .paint-panel {
     top: 54px;
+    bottom: auto;
     left: 8px;
+    right: auto;
     width: 224px;
     max-height: calc(100vh - 108px);
     overflow-y: auto;
