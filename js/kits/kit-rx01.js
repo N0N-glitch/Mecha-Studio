@@ -3,12 +3,13 @@ export const KIT_RX01 = {
   name: 'RX-01 Vanguard',
   assemblyRig: {
     position: { x: 0, y: 0.02, z: 0 },
+    // Coluna da base vai até y = 0.54; pés apoiados em y = 0.54 (meio do pé em y = 0.62)
     sockets: {
-      'torso-inner-frame': { x: 0, y: 1.35, z: 0 },
-      'chest-armor-front': { x: 0, y: 1.42, z: 0.44 },
-      'head-visor': { x: 0, y: 2.18, z: 0.05 },
-      'shoulder-arms': { x: 0, y: 1.62, z: 0 },
-      'legs-unit': { x: 0, y: 0.56, z: 0 }
+      'legs-unit': { x: 0, y: 1.48, z: 0 },
+      'torso-inner-frame': { x: 0, y: 2.12, z: 0 },
+      'chest-armor-front': { x: 0, y: 2.14, z: 0.34 },
+      'shoulder-arms': { x: 0, y: 2.34, z: 0 },
+      'head-visor': { x: 0, y: 2.68, z: 0.02 }
     }
   },
   runners: [
@@ -29,11 +30,11 @@ export const KIT_RX01 = {
           metalness: 0.35,
           geometryType: 'innerFrame',
           requires: [],
-          position: { x: -2.4, y: 0.14, z: -0.95 },
+          position: { x: -2.4, y: 0.24, z: -1.05 },
           gates: [
-            { id: 'gate-a1-left', start: [-3.7, 0.12, -0.95], end: [-3.05, 0.12, -0.95] },
-            { id: 'gate-a1-top', start: [-2.4, 0.12, -2.2], end: [-2.4, 0.12, -1.6] },
-            { id: 'gate-a1-bottom', start: [-2.4, 0.12, 0.25], end: [-2.4, 0.12, -0.3] }
+            { id: 'gate-a1-left', start: [-3.7, 0.14, -1.05], end: [-3.02, 0.14, -1.05] },
+            { id: 'gate-a1-top', start: [-2.4, 0.14, -2.2], end: [-2.4, 0.14, -1.62] },
+            { id: 'gate-a1-bottom', start: [-2.4, 0.14, 0.12], end: [-2.4, 0.14, -0.45] }
           ]
         },
         {
@@ -44,12 +45,12 @@ export const KIT_RX01 = {
           metalness: 0.08,
           geometryType: 'chestPlate',
           requires: ['torso-inner-frame'],
-          position: { x: 0, y: 0.14, z: -0.95 },
+          position: { x: 0, y: 0.24, z: -1.05 },
           gates: [
             { id: 'gate-a2-top-l', start: [-0.45, 0.14, -2.2], end: [-0.45, 0.14, -1.62] },
             { id: 'gate-a2-top-r', start: [0.45, 0.14, -2.2], end: [0.45, 0.14, -1.62] },
-            { id: 'gate-a2-bot-l', start: [-0.45, 0.14, 0.25], end: [-0.45, 0.14, -0.28] },
-            { id: 'gate-a2-bot-r', start: [0.45, 0.14, 0.25], end: [0.45, 0.14, -0.28] }
+            { id: 'gate-a2-bot-l', start: [-0.45, 0.14, 0.12], end: [-0.45, 0.14, -0.45] },
+            { id: 'gate-a2-bot-r', start: [0.45, 0.14, 0.12], end: [0.45, 0.14, -0.45] }
           ]
         },
         {
@@ -60,11 +61,11 @@ export const KIT_RX01 = {
           metalness: 0.1,
           geometryType: 'visorShield',
           requires: ['torso-inner-frame'],
-          position: { x: 2.4, y: 0.14, z: -0.95 },
+          position: { x: 2.4, y: 0.24, z: -1.05 },
           gates: [
-            { id: 'gate-a3-right', start: [3.7, 0.12, -0.95], end: [3.08, 0.12, -0.95] },
-            { id: 'gate-a3-top', start: [2.4, 0.12, -2.2], end: [2.4, 0.12, -1.55] },
-            { id: 'gate-a3-bottom', start: [2.4, 0.12, 0.25], end: [2.4, 0.12, -0.35] }
+            { id: 'gate-a3-right', start: [3.7, 0.14, -1.05], end: [3.02, 0.14, -1.05] },
+            { id: 'gate-a3-top', start: [2.4, 0.14, -2.2], end: [2.4, 0.14, -1.62] },
+            { id: 'gate-a3-bottom', start: [2.4, 0.14, 0.12], end: [2.4, 0.14, -0.45] }
           ]
         },
         {
@@ -75,10 +76,10 @@ export const KIT_RX01 = {
           metalness: 0.1,
           geometryType: 'armsUnit',
           requires: ['torso-inner-frame'],
-          position: { x: -1.25, y: 0.14, z: 1.15 },
+          position: { x: -1.35, y: 0.24, z: 1.15 },
           gates: [
-            { id: 'gate-a4-left', start: [-3.7, 0.12, 1.15], end: [-2.55, 0.12, 1.15] },
-            { id: 'gate-a4-bottom', start: [-1.25, 0.12, 2.2], end: [-1.25, 0.12, 1.65] }
+            { id: 'gate-a4-left', start: [-3.7, 0.14, 1.15], end: [-2.55, 0.14, 1.15] },
+            { id: 'gate-a4-bottom', start: [-1.35, 0.14, 2.2], end: [-1.35, 0.14, 1.68] }
           ]
         },
         {
@@ -89,10 +90,10 @@ export const KIT_RX01 = {
           metalness: 0.1,
           geometryType: 'legsUnit',
           requires: ['torso-inner-frame'],
-          position: { x: 1.55, y: 0.14, z: 1.15 },
+          position: { x: 1.55, y: 0.24, z: 1.15 },
           gates: [
-            { id: 'gate-a5-right', start: [3.7, 0.12, 1.15], end: [2.75, 0.12, 1.15] },
-            { id: 'gate-a5-bottom', start: [1.55, 0.12, 2.2], end: [1.55, 0.12, 1.68] }
+            { id: 'gate-a5-right', start: [3.7, 0.14, 1.15], end: [2.55, 0.14, 1.15] },
+            { id: 'gate-a5-bottom', start: [1.55, 0.14, 2.2], end: [1.55, 0.14, 1.68] }
           ]
         }
       ]
