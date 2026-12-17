@@ -95,18 +95,19 @@ function createRunnerLabelMesh(text, colorHex) {
   return new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
 }
 
-// Peça fiel ao modelo final na cartela de corte, deitada e escalonada para caber na grade
 function createRunnerPartMesh(partData) {
   const wrapper = new THREE.Group();
   const detailed = buildPartMesh(partData, { ghost: false });
 
   detailed.rotation.x = Math.PI / 2;
   if (partData.geometryType === 'armsUnit') {
-    detailed.scale.setScalar(0.55);
+    detailed.scale.setScalar(0.52);
   } else if (partData.geometryType === 'legsUnit') {
-    detailed.scale.setScalar(0.5);
+    detailed.scale.setScalar(0.46);
+  } else if (partData.geometryType === 'headVFin') {
+    detailed.scale.setScalar(0.95);
   } else {
-    detailed.scale.setScalar(0.75);
+    detailed.scale.setScalar(0.68);
   }
 
   wrapper.add(detailed);
@@ -156,6 +157,7 @@ export class RunnerManager {
     const t = runner.thickness;
     const hw = w / 2;
     const hd = d / 2;
+    const midZ = runner.midRowZ ?? 0.05;
 
     const topBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, w, 12), frameMat);
     topBar.rotation.z = Math.PI / 2;
@@ -174,28 +176,21 @@ export class RunnerManager {
     rightBar.position.x = hw;
 
     const midRowBar = topBar.clone();
-    midRowBar.position.z = 0.12;
+    midRowBar.position.z = midZ;
 
-    const divL = leftBar.clone();
-    divL.position.x = -1.2;
+    this.runnerGroup.add(topBar, bottomBar, leftBar, rightBar, midRowBar);
 
-    const divR = leftBar.clone();
-    divR.position.x = 1.2;
+    (runner.dividersX || []).forEach((divX) => {
+      const divBar = leftBar.clone();
+      divBar.position.x = divX;
+      this.runnerGroup.add(divBar);
+    });
 
+    // Etiqueta orientada de frente para leitura clara na bancada
     const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
-    labelMesh.position.set(-hw + 0.35, 0.18, -hd - 0.32);
+    labelMesh.position.set(-hw + 0.35, 0.18, hd + 0.34);
     labelMesh.castShadow = true;
-
-    this.runnerGroup.add(
-      topBar,
-      bottomBar,
-      leftBar,
-      rightBar,
-      midRowBar,
-      divL,
-      divR,
-      labelMesh
-    );
+    this.runnerGroup.add(labelMesh);
 
     runner.parts.forEach((part) => {
       const partMesh = createRunnerPartMesh(part);
@@ -229,7 +224,7 @@ export class RunnerManager {
         );
         gateMesh.castShadow = true;
 
-        const hitGeo = new THREE.CylinderGeometry(0.18, 0.18, Math.max(length, 0.35), 10);
+        const hitGeo = new THREE.CylinderGeometry(0.19, 0.19, Math.max(length, 0.38), 10);
         const hitMat = new THREE.MeshBasicMaterial({ visible: false });
         const hitMesh = new THREE.Mesh(hitGeo, hitMat);
         hitMesh.position.copy(gateMesh.position);
@@ -394,4 +389,4 @@ export class RunnerManager {
     this.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.domElement.addEventListener('pointerup', this.handlePointerUp);
   }
-}                         
+}
