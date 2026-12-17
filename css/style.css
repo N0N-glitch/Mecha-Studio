@@ -28,11 +28,11 @@ body {
   z-index: 1;
 }
 
-/* Biblioteca de Kits inicial */
+/* Biblioteca de Kits */
 .library-screen {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.88);
+  background: rgba(2, 6, 23, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -139,15 +139,11 @@ body {
   cursor: pointer;
 }
 
-.kit-open-btn:hover {
-  filter: brightness(1.08);
-}
-
-/* Superfície escura limpa de estúdio */
+/* Superfície escura limpa */
 .hud-top,
+.runner-selector,
 .inspect-panel,
 .paint-panel,
-.prep-panel,
 .tray-panel,
 .tool-badge,
 .controls-hint,
@@ -158,14 +154,19 @@ body {
 }
 
 .hud-top.hidden,
-.hud-bottom.hidden {
+.hud-bottom.hidden,
+.runner-selector.hidden,
+.inspect-panel.hidden,
+.paint-panel.hidden,
+.tray-panel.hidden,
+.restore-hud-btn.hidden {
   display: none !important;
 }
 
 body.hud-clean .hud-top,
+body.hud-clean .runner-selector,
 body.hud-clean .inspect-panel,
 body.hud-clean .paint-panel,
-body.hud-clean .prep-panel,
 body.hud-clean .tray-panel,
 body.hud-clean .hud-bottom {
   display: none !important;
@@ -183,10 +184,6 @@ body.hud-clean .hud-bottom {
   font-weight: 700;
   cursor: pointer;
   z-index: 25;
-}
-
-.restore-hud-btn.hidden {
-  display: none;
 }
 
 /* HUD Superior */
@@ -268,37 +265,14 @@ body.hud-clean .hud-bottom {
   font-weight: 700;
   color: #cbd5e1;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   white-space: nowrap;
   text-align: center;
-}
-
-.step-btn:hover:not(:disabled) {
-  background: rgba(20, 184, 166, 0.16);
-  color: #5eead4;
 }
 
 .step-btn.active {
   background: #0d9488;
   color: #ffffff;
   border-color: rgba(94, 234, 212, 0.45);
-}
-
-.step-btn.active[data-step="pose"] {
-  background: #0284c7;
-  border-color: rgba(125, 211, 252, 0.55);
-}
-
-.step-btn.ready-pulse:not(:disabled):not(.active) {
-  background: rgba(2, 132, 199, 0.25);
-  color: #7dd3fc;
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
-}
-
-.step-btn:disabled {
-  opacity: 0.36;
-  cursor: not-allowed;
 }
 
 .actions {
@@ -343,124 +317,40 @@ body.hud-clean .hud-bottom {
   white-space: nowrap;
 }
 
-.action-btn:hover {
-  background: #1e293b;
-  border-color: #38bdf8;
-}
-
-/* Painel de Pré-Montagem / Saquinhos */
-.prep-panel {
+/* Seletor de Cartelas (Etapa 1. Corte) */
+.runner-selector {
   position: fixed;
-  top: 122px;
+  top: 120px;
   left: 12px;
-  width: 310px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 190px);
-  border-radius: 14px;
-  padding: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   z-index: 17;
 }
 
-.prep-panel.hidden {
-  display: none !important;
-}
-
-.prep-header h2 {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.prep-subtitle {
-  font-size: 11px;
-  color: #94a3b8;
-  display: block;
-  margin-top: 2px;
-}
-
-.bag-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bag-card {
-  position: relative;
-  background: rgba(30, 41, 59, 0.92);
+.runner-chip {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 12px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bag-card.opened {
-  border-color: rgba(45, 212, 191, 0.45);
-  background: rgba(19, 78, 74, 0.35);
-}
-
-.bag-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.bag-status {
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(251, 146, 60, 0.22);
-  color: #fdba74;
-  border: 1px solid rgba(251, 146, 60, 0.35);
-}
-
-.bag-card.opened .bag-status {
-  background: rgba(45, 212, 191, 0.22);
-  color: #5eead4;
-  border-color: rgba(94, 234, 212, 0.4);
-}
-
-.bag-tear-zone {
-  position: relative;
-  height: 76px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(226, 232, 240, 0.16), rgba(148, 163, 184, 0.08));
-  border: 1px dashed rgba(226, 232, 240, 0.45);
-  overflow: hidden;
-  touch-action: none;
-  cursor: crosshair;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bag-tear-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.bag-hint-label {
-  position: relative;
-  z-index: 2;
-  font-size: 11px;
-  font-weight: 600;
+  background: rgba(30, 41, 59, 0.9);
   color: #e2e8f0;
-  pointer-events: none;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-/* Painel de Inspeção (Etapa 4) */
+.runner-chip.active {
+  background: #0d9488;
+  border-color: #5eead4;
+  color: #ffffff;
+}
+
+/* Painel de Inspeção */
 .inspect-panel {
   position: fixed;
   bottom: 58px;
@@ -470,10 +360,6 @@ body.hud-clean .hud-bottom {
   padding: 7px 10px;
   border-radius: 12px;
   z-index: 16;
-}
-
-.inspect-panel.hidden {
-  display: none !important;
 }
 
 .inspect-header {
@@ -520,28 +406,10 @@ body.hud-clean .hud-bottom {
   color: #ffffff;
 }
 
-/* Botão minimizar compartilhado */
-.panel-toggle-btn {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  background: rgba(30, 41, 59, 0.95);
-  color: #f8fafc;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* Painel de Pintura */
 .paint-panel {
   position: fixed;
-  top: 122px;
+  top: 120px;
   left: 12px;
   width: 262px;
   max-width: calc(100vw - 24px);
@@ -551,15 +419,6 @@ body.hud-clean .hud-bottom {
   flex-direction: column;
   gap: 10px;
   z-index: 16;
-}
-
-.paint-panel.hidden {
-  display: none !important;
-}
-
-.paint-panel.collapsed {
-  gap: 0;
-  padding: 8px 12px;
 }
 
 .paint-header {
@@ -573,18 +432,6 @@ body.hud-clean .hud-bottom {
   font-size: 13px;
   font-weight: 700;
   color: #f8fafc;
-}
-
-.paint-header-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.paint-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 .paint-mode-switch {
@@ -683,40 +530,21 @@ body.hud-clean .hud-bottom {
   cursor: pointer;
 }
 
-/* Bandeja de Peças */
+/* Painel Lateral de Peças / Subconjuntos */
 .tray-panel {
   position: fixed;
-  top: 122px;
+  top: 120px;
   right: 12px;
-  width: 256px;
+  width: 272px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 190px);
+  max-height: calc(100vh - 185px);
   border-radius: 14px;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-y: auto;
   z-index: 15;
-}
-
-.tray-panel.hidden {
-  display: none !important;
-}
-
-.tray-panel.collapsed {
-  gap: 0;
-  padding: 8px 12px;
-}
-
-.tray-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tray-title-group {
-  min-width: 0;
 }
 
 .tray-header h2 {
@@ -730,32 +558,6 @@ body.hud-clean .hud-bottom {
   color: #94a3b8;
   display: block;
   margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.go-assemble-btn {
-  width: 100%;
-  min-height: 38px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1px solid #38bdf8;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.go-assemble-btn.hidden {
-  display: none;
-}
-
-.tray-body {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
 }
 
 .parts-list {
@@ -841,12 +643,6 @@ body.hud-clean .hud-bottom {
   color: #7dd3fc;
   background: rgba(2, 132, 199, 0.25);
   border-color: rgba(125, 211, 252, 0.35);
-}
-
-.tray-item-status.painted-badge {
-  color: #e9d5ff;
-  background: rgba(168, 85, 247, 0.28);
-  border-color: rgba(192, 132, 252, 0.4);
 }
 
 /* Rodapé */
@@ -944,7 +740,12 @@ body.hud-clean .hud-bottom {
     font-size: 10px;
   }
 
-  .prep-panel,
+  .runner-selector {
+    top: 108px;
+    left: 8px;
+    right: 8px;
+  }
+
   .paint-panel,
   .tray-panel {
     top: auto;
@@ -953,7 +754,7 @@ body.hud-clean .hud-bottom {
     right: 8px;
     width: auto;
     max-width: calc(100vw - 16px);
-    max-height: 30vh;
+    max-height: 28vh;
   }
 
   .inspect-panel {
