@@ -8,8 +8,8 @@ export const state = {
   detachedParts: new Set(),    // IDs das peças já soltas da cartela
   sandedParts: new Set(),      // Reservado para lixa
   assembledParts: new Set(),   // IDs das peças já encaixadas (isAssembled = true)
-  paintedParts: new Map(),     // Map<partId, { color, finish, tool }>
-  paintHistory: []             // Histórico para desfazer pintura
+  paintedParts: new Set(),     // IDs das peças que receberam pintura
+  paintHistory: []             // Snapshots de canvas para desfazer
 };
 
 export function isPartAssembled(partId) {
