@@ -34,18 +34,19 @@ function showToast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.classList.add('hidden');
-  }, 2800);
+  }, 2600);
+}
+
+function notifyUiSync() {
+  if (typeof window.__mechaSyncUi === 'function') {
+    window.__mechaSyncUi();
+  }
 }
 
 const studio = createStudio(container);
 const allParts = KIT_RX01.runners.flatMap((r) => r.parts);
 totalCountEl.textContent = String(allParts.length);
 totalAssembledCountEl.textContent = String(allParts.length);
-
-function getDisplayColor(partData) {
-  const painted = state.paintedParts.get(partData.id);
-  return painted ? painted.color : partData.color;
-}
 
 function renderTray() {
   trayList.innerHTML = '';
@@ -92,7 +93,7 @@ function renderTray() {
       badgeClass = 'tray-item-status assembled-badge';
     }
 
-    const swatchColor = getDisplayColor(partData);
+    const swatchColor = isPainted ? state.paintColor : partData.color;
 
     li.innerHTML = `
       <div class="tray-item-info">
@@ -111,7 +112,7 @@ function renderTray() {
           showToast('Encaixe esta peça na Etapa 2 antes de pintar.');
           return;
         }
-        paintingManager.paintPart(partData.id);
+        paintingManager.paintWholePart(partData.id, true);
       } else {
         showToast('Use "2. Montagem" para encaixar ou "3. Pintura" para pintar.');
       }
@@ -130,6 +131,7 @@ const runnerManager = new RunnerManager(
     onPartDetached: (partData) => {
       cutCountEl.textContent = String(state.detachedParts.size);
       renderTray();
+      notifyUiSync();
       showToast(`✓ ${partData.name} destacada e enviada para a bandeja!`);
     }
   }
@@ -148,6 +150,7 @@ const assemblyManager = new AssemblyManager(
     onPartAssembled: (partData) => {
       assembledCountEl.textContent = String(state.assembledParts.size);
       renderTray();
+      notifyUiSync();
       showToast(`⚙ ${partData.name} encaixada com firmeza (Snap-fit)!`);
     }
   }
@@ -160,9 +163,12 @@ const paintingManager = new PaintingManager(
   state,
   {
     onNotify: showToast,
-    onPaintApplied: (partData, finishLabel) => {
+    onOrbitLockChange: (locked) => {
+      studio.controls.enabled = !locked;
+    },
+    onPaintApplied: (partData, detailDesc) => {
       renderTray();
-      showToast(`🎨 ${partData.name} pintada (${finishLabel})!`);
+      showToast(`🎨 ${partData.name} (${detailDesc})`);
     },
     onPaintChanged: (msg) => {
       renderTray();
@@ -178,8 +184,15 @@ renderTray();
 
 function syncPaintToolLabel() {
   if (state.currentStep !== 'paint') return;
-  activeToolLabel.textContent =
-    state.activeTool === 'airbrush' ? 'Aerógrafo' : 'Pincel';
+  if (state.activeTool === 'airbrush') {
+    activeToolLabel.textContent = 'Aerógrafo (Peça Inteira)';
+    controlsHint.textContent =
+      'Toque numa peça montada para pintar a peça inteira • Arraste para orbitar';
+  } else {
+    activeToolLabel.textContent = 'Pincel (Detalhes)';
+    controlsHint.textContent =
+      'Toque ou arraste sobre a peça para pintar detalhes • Arraste fora para orbitar';
+  }
 }
 
 function buildPaintControls() {
@@ -252,6 +265,7 @@ function setStep(step) {
 
   toolDot.classList.remove('assemble-mode', 'paint-mode');
   paintPanel.classList.add('hidden');
+  studio.controls.enabled = true;
 
   if (step === 'cut') {
     state.activeTool = 'nipper';
@@ -276,16 +290,15 @@ function setStep(step) {
     state.activeTool = state.activeTool === 'airbrush' ? 'airbrush' : 'brush';
     runnerManager.runnerGroup.visible = false;
     assemblyManager.setActive(false);
-    paintingManager.setActive(true);
     paintPanel.classList.remove('hidden');
+    paintingManager.setActive(true);
     toolDot.classList.add('paint-mode');
     syncPaintToolLabel();
-    traySubtitle.textContent = 'Toque na peça 3D ou na bandeja para pintar';
-    controlsHint.textContent =
-      'Escolha cor e acabamento → toque numa peça montada para pintar • Arraste para orbitar';
+    traySubtitle.textContent = 'Peças montadas';
   }
 
   renderTray();
+  notifyUiSync();
 }
 
 stepButtons.forEach((btn) => {
