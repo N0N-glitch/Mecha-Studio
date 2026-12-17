@@ -1,11 +1,24 @@
-import { state } from './state.js';
+import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
+import { KIT_MG02 } from './kits/kit-mg02.js';
 import { RunnerManager } from './runners.js';
 import { AssemblyManager } from './assembly.js';
 import { PaintingManager, PAINT_COLORS, PAINT_FINISHES } from './painting.js';
 import { ShowcaseManager } from './showcase.js';
+import { PrepBagManager } from './prep-bag.js';
 
+const KITS = [KIT_RX01, KIT_MG02];
+let currentKit = KIT_RX01;
+
+const libraryScreen = document.getElementById('library-screen');
+const kitCatalogEl = document.getElementById('kit-catalog');
+const openLibraryBtn = document.getElementById('btn-open-library');
+const activeKitBadge = document.getElementById('active-kit-badge');
+const activeKitTitle = document.getElementById('active-kit-title');
+
+const hudTop = document.getElementById('hud-top');
+const hudBottom = document.getElementById('hud-bottom');
 const container = document.getElementById('canvas-container');
 const trayList = document.getElementById('parts-tray');
 const traySubtitle = document.getElementById('tray-subtitle');
@@ -20,6 +33,7 @@ const toolDot = document.getElementById('tool-dot');
 const activeToolLabel = document.getElementById('active-tool-label');
 const controlsHint = document.getElementById('controls-hint');
 
+const bagListEl = document.getElementById('bag-list');
 const paintPanel = document.getElementById('paint-panel');
 const modeBrushBtn = document.getElementById('btn-mode-brush');
 const modeAirbrushBtn = document.getElementById('btn-mode-airbrush');
@@ -49,9 +63,6 @@ function notifyUiSync() {
 }
 
 const studio = createStudio(container);
-const allParts = KIT_RX01.runners.flatMap((r) => r.parts);
-totalCountEl.textContent = String(allParts.length);
-totalAssembledCountEl.textContent = String(allParts.length);
 
 function frameModelForMobile() {
   const isMobile = window.innerWidth <= 768;
@@ -60,8 +71,13 @@ function frameModelForMobile() {
   studio.controls.update();
 }
 
+function getAllParts() {
+  return currentKit.runners.flatMap((r) => r.parts);
+}
+
 function renderTray() {
   trayList.innerHTML = '';
+  const allParts = getAllParts();
 
   const detachedList = allParts.filter((p) => state.detachedParts.has(p.id));
   if (detachedList.length === 0) {
@@ -90,9 +106,6 @@ function renderTray() {
     }
     if (isSelected) {
       li.classList.add('selected');
-    }
-    if (isAssembled) {
-      li.classList.add('assembled');
     }
 
     let badgeText = 'CORTADA';
@@ -134,6 +147,139 @@ function renderTray() {
   });
 }
 
+function drawTearCanvas(canvas, bag) {
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(10, Math.floor(rect.width));
+  const h = Math.max(10, Math.floor(rect.height));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Linha guia tracejada no centro para rasgar
+  ctx.save();
+  ctx.strokeStyle = bag.isOpen ? 'rgba(94, 234, 212, 0.75)' : 'rgba(251, 146, 60, 0.65)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(14, h * 0.5);
+  ctx.lineTo(w - 14, h * 0.5);
+  ctx.stroke();
+  ctx.restore();
+
+  if (bag.isOpen) {
+    ctx.save();
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(10, h * 0.5);
+    ctx.lineTo(w - 10, h * 0.5);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Desenha traços de rasgo com espessura e direção variáveis conforme o movimento
+  for (let i = 1; i < bag.tearPoints.length; i++) {
+    const p0 = bag.tearPoints[i - 1];
+    const p1 = bag.tearPoints[i];
+    ctx.save();
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = p1.width || 7;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function renderPrepBags() {
+  bagListEl.innerHTML = '';
+  const detachedBags = prepBagManager.getDetachedBags();
+
+  if (detachedBags.length === 0) {
+    const div = document.createElement('div');
+    div.className = 'empty-msg';
+    div.textContent = 'Corte peças na etapa "1. Corte" para gerar os saquinhos aqui.';
+    bagListEl.appendChild(div);
+    return;
+  }
+
+  detachedBags.forEach((bag) => {
+    const card = document.createElement('div');
+    card.className = 'bag-card' + (bag.isOpen ? ' opened' : '');
+
+    const pct = Math.round((bag.progress || 0) * 100);
+    card.innerHTML = `
+      <div class="bag-top">
+        <span>${bag.title}</span>
+        <span class="bag-status">${bag.isOpen ? 'ABERTO' : `${pct}% RASGO`}</span>
+      </div>
+      <div class="bag-tear-zone">
+        <canvas class="bag-tear-canvas"></canvas>
+        <span class="bag-hint-label">${
+          bag.isOpen ? '✓ Peças liberadas para montagem' : 'Arraste aqui para rasgar o saquinho'
+        }</span>
+      </div>
+    `;
+
+    const zone = card.querySelector('.bag-tear-zone');
+    const canvas = card.querySelector('.bag-tear-canvas');
+    requestAnimationFrame(() => drawTearCanvas(canvas, bag));
+
+    const getLocalCoords = (e) => {
+      const r = zone.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+
+    zone.addEventListener('pointerdown', (e) => {
+      if (bag.isOpen) return;
+      e.stopPropagation();
+      studio.controls.enabled = false;
+      const pt = getLocalCoords(e);
+      prepBagManager.startTear(bag.id, pt.x, pt.y);
+      drawTearCanvas(canvas, bag);
+    });
+
+    zone.addEventListener('pointermove', (e) => {
+      if (!prepBagManager.isDragging || prepBagManager.activeBagId !== bag.id) return;
+      e.stopPropagation();
+      const pt = getLocalCoords(e);
+      prepBagManager.moveTear(bag.id, pt.x, pt.y);
+      const statusEl = card.querySelector('.bag-status');
+      if (statusEl && !bag.isOpen) {
+        statusEl.textContent = `${Math.round(bag.progress * 100)}% RASGO`;
+      }
+      drawTearCanvas(canvas, bag);
+    });
+
+    const finishZoneTear = (e) => {
+      if (prepBagManager.activeBagId === bag.id) {
+        e.stopPropagation();
+        prepBagManager.endTear();
+        studio.controls.enabled = true;
+      }
+    };
+
+    zone.addEventListener('pointerup', finishZoneTear);
+    zone.addEventListener('pointercancel', finishZoneTear);
+
+    bagListEl.appendChild(card);
+  });
+}
+
+const prepBagManager = new PrepBagManager(state, {
+  onBagOpened: (bag) => {
+    renderPrepBags();
+    showToast(`✂ Saquinho "${bag.title}" rasgado e aberto!`);
+  }
+});
+
 const runnerManager = new RunnerManager(
   studio.scene,
   studio.camera,
@@ -143,6 +289,7 @@ const runnerManager = new RunnerManager(
     onPartDetached: (partData) => {
       cutCountEl.textContent = String(state.detachedParts.size);
       renderTray();
+      if (state.currentStep === 'prep') renderPrepBags();
       notifyUiSync();
       showToast(`✓ ${partData.name} destacada e enviada para a bandeja!`);
     }
@@ -196,12 +343,6 @@ const showcaseManager = new ShowcaseManager(
   state,
   paintingManager
 );
-
-runnerManager.loadKit(KIT_RX01);
-assemblyManager.loadKit(KIT_RX01);
-paintingManager.loadKit(KIT_RX01);
-showcaseManager.loadKit(KIT_RX01);
-renderTray();
 
 function setCleanHud(clean) {
   document.body.classList.toggle('hud-clean', clean);
@@ -319,9 +460,21 @@ function setStep(step) {
     showcaseManager.setActive(false);
     autoTurnBtn.classList.remove('active');
     activeToolLabel.textContent = 'Alicate de Precisão';
-    traySubtitle.textContent = 'Peças destacadas da cartela A';
+    traySubtitle.textContent = `Peças destacadas da cartela ${currentKit.runners[0].label}`;
     controlsHint.textContent =
-      'Clique nos pinos para cortar • Arraste para orbitar • Scroll para zoom • Shift + Arraste para mover';
+      'Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom';
+  } else if (step === 'prep') {
+    state.activeTool = 'bag-opener';
+    runnerManager.runnerGroup.visible = false;
+    assemblyManager.setActive(false);
+    paintingManager.setActive(false);
+    showcaseManager.setActive(false);
+    autoTurnBtn.classList.remove('active');
+    activeToolLabel.textContent = 'Pré-Montagem (Saquinhos)';
+    traySubtitle.textContent = 'Peças organizadas por saquinho';
+    controlsHint.textContent =
+      'Arraste sobre os saquinhos para rasgar e abrir • Depois vá para 2. Montagem';
+    renderPrepBags();
   } else if (step === 'assemble') {
     state.activeTool = 'snapfit';
     runnerManager.runnerGroup.visible = false;
@@ -333,7 +486,7 @@ function setStep(step) {
     activeToolLabel.textContent = 'Encaixe Snap-Fit';
     traySubtitle.textContent = 'Clique numa peça cortada para ver o guia';
     controlsHint.textContent =
-      'Selecione na bandeja → clique na guia azul para encaixar • Arraste para orbitar • Scroll para zoom';
+      'Selecione na bandeja → clique na guia azul para encaixar • Arraste para orbitar';
   } else if (step === 'paint') {
     state.activeTool = state.activeTool === 'airbrush' ? 'airbrush' : 'brush';
     runnerManager.runnerGroup.visible = false;
@@ -362,6 +515,63 @@ function setStep(step) {
   notifyUiSync();
 }
 
+function loadKitIntoStudio(kit) {
+  currentKit = kit;
+  resetState();
+  cutCountEl.textContent = '0';
+  assembledCountEl.textContent = '0';
+  const total = getAllParts().length;
+  totalCountEl.textContent = String(total);
+  totalAssembledCountEl.textContent = String(total);
+
+  activeKitBadge.textContent = kit.id.toUpperCase();
+  activeKitTitle.textContent = kit.name;
+
+  runnerManager.loadKit(kit);
+  assemblyManager.loadKit(kit);
+  paintingManager.loadKit(kit);
+  showcaseManager.loadKit(kit);
+  prepBagManager.buildBagsFromKit(kit);
+
+  libraryScreen.classList.add('hidden');
+  hudTop.classList.remove('hidden');
+  hudBottom.classList.remove('hidden');
+  studio.resetCamera();
+  setStep('cut');
+}
+
+function openLibrary() {
+  setCleanHud(false);
+  libraryScreen.classList.remove('hidden');
+  hudTop.classList.add('hidden');
+  hudBottom.classList.add('hidden');
+  notifyUiSync();
+}
+
+function renderKitCatalog() {
+  kitCatalogEl.innerHTML = '';
+  KITS.forEach((kit) => {
+    const partCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+    const card = document.createElement('article');
+    card.className = 'kit-card';
+    card.innerHTML = `
+      <div>
+        <span class="kit-tier-tag ${kit.tier === 'advanced' ? 'advanced' : ''}">${kit.badge}</span>
+        <h3>${kit.name}</h3>
+        <p>${kit.summary}</p>
+        <div class="kit-meta">Cartela ${kit.runners[0].label} • ${partCount} peças</div>
+      </div>
+      <button type="button" class="kit-open-btn">Abrir Kit na Bancada</button>
+    `;
+    card.querySelector('.kit-open-btn').addEventListener('click', () => {
+      loadKitIntoStudio(kit);
+    });
+    kitCatalogEl.appendChild(card);
+  });
+}
+
+openLibraryBtn.addEventListener('click', openLibrary);
+
 stepButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     if (btn.disabled) return;
@@ -376,6 +586,9 @@ resetCamBtn.addEventListener('click', () => {
     studio.resetCamera();
   }
 });
+
+renderKitCatalog();
+openLibrary();
 
 let lastTime = performance.now();
 function animate(now) {
