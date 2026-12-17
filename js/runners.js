@@ -11,7 +11,7 @@ class SoundFX {
       if (AudioCtx) this.ctx = new AudioCtx();
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
   }
 
@@ -96,81 +96,41 @@ function createRunnerLabelMesh(text, colorHex) {
 
 function createPartMesh(partData) {
   const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: partData.color,
+    roughness: partData.roughness,
+    metalness: partData.metalness
+  });
 
   if (partData.geometryType === 'innerFrame') {
-    const mat = new THREE.MeshStandardMaterial({
-      color: partData.color,
-      roughness: partData.roughness,
-      metalness: partData.metalness
-    });
-    const core = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.24, 1.15), mat);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.95), mat);
     core.castShadow = true;
     core.receiveShadow = true;
     group.add(core);
-
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: '#ef4444',
-      roughness: 0.35,
-      metalness: 0.12
-    });
-    const coreCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.52), accentMat);
-    coreCap.position.set(0, 0.16, 0);
-    coreCap.castShadow = true;
-    group.add(coreCap);
   } else if (partData.geometryType === 'chestPlate') {
-    const mat = new THREE.MeshStandardMaterial({
-      color: partData.color,
-      roughness: partData.roughness,
-      metalness: partData.metalness
-    });
-    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.3), mat);
+    const main = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.95), mat);
     main.castShadow = true;
     main.receiveShadow = true;
     group.add(main);
-
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: '#e2e8f0',
-      roughness: 0.35,
-      metalness: 0.1
-    });
-    const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.65), accentMat);
-    hatch.position.set(0, 0.2, 0.08);
-    hatch.castShadow = true;
-    group.add(hatch);
-
-    const ventMat = new THREE.MeshStandardMaterial({
-      color: '#facc15',
-      roughness: 0.4,
-      metalness: 0.15
-    });
-    const ventL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMat);
-    ventL.position.set(-0.48, 0.18, -0.18);
-    ventL.castShadow = true;
-    group.add(ventL);
-
-    const ventR = ventL.clone();
-    ventR.position.x = 0.48;
-    group.add(ventR);
-  } else {
-    const mat = new THREE.MeshStandardMaterial({
-      color: partData.color,
-      roughness: partData.roughness,
-      metalness: partData.metalness
-    });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), mat);
+  } else if (partData.geometryType === 'visorShield') {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.85), mat);
     base.castShadow = true;
     base.receiveShadow = true;
     group.add(base);
-
-    const crestMat = new THREE.MeshStandardMaterial({
-      color: '#ef4444',
-      roughness: 0.35,
-      metalness: 0.1
-    });
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.55), crestMat);
-    crest.position.set(0, 0.18, 0);
-    crest.castShadow = true;
-    group.add(crest);
+  } else if (partData.geometryType === 'armsUnit') {
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.85), mat);
+    left.position.set(-0.55, 0, 0);
+    left.castShadow = true;
+    const right = left.clone();
+    right.position.x = 0.55;
+    group.add(left, right);
+  } else {
+    const left = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.95), mat);
+    left.position.set(-0.45, 0, 0);
+    left.castShadow = true;
+    const right = left.clone();
+    right.position.x = 0.45;
+    group.add(left, right);
   }
 
   return group;
@@ -236,12 +196,14 @@ export class RunnerManager {
     const rightBar = leftBar.clone();
     rightBar.position.x = hw;
 
-    // Hastes divisórias posicionadas fora do centro das peças
-    const leftDivBar = leftBar.clone();
-    leftDivBar.position.x = -1.05;
+    const midRowBar = topBar.clone();
+    midRowBar.position.z = 0.12;
 
-    const rightDivBar = leftBar.clone();
-    rightDivBar.position.x = 1.05;
+    const divL = leftBar.clone();
+    divL.position.x = -1.2;
+
+    const divR = leftBar.clone();
+    divR.position.x = 1.2;
 
     const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
     labelMesh.position.set(-hw + 0.35, 0.18, -hd - 0.32);
@@ -252,8 +214,9 @@ export class RunnerManager {
       bottomBar,
       leftBar,
       rightBar,
-      leftDivBar,
-      rightDivBar,
+      midRowBar,
+      divL,
+      divR,
       labelMesh
     );
 
@@ -289,7 +252,6 @@ export class RunnerManager {
         );
         gateMesh.castShadow = true;
 
-        // Hit-box invisível maior para facilitar toque no celular e clique preciso
         const hitGeo = new THREE.CylinderGeometry(0.18, 0.18, Math.max(length, 0.35), 10);
         const hitMat = new THREE.MeshBasicMaterial({ visible: false });
         const hitMesh = new THREE.Mesh(hitGeo, hitMat);
