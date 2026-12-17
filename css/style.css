@@ -30,13 +30,42 @@ body {
 
 /* Superfície escura limpa de estúdio sem blur pesado sobre o WebGL */
 .hud-top,
+.inspect-panel,
 .paint-panel,
 .tray-panel,
 .tool-badge,
-.controls-hint {
+.controls-hint,
+.restore-hud-btn {
   background: rgba(15, 23, 42, 0.94);
   border: 1px solid rgba(148, 163, 184, 0.25);
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
+}
+
+/* Modo Tela Limpa (oculta HUD de edição mantendo botão de restauração) */
+body.hud-clean .hud-top,
+body.hud-clean .inspect-panel,
+body.hud-clean .paint-panel,
+body.hud-clean .tray-panel,
+body.hud-clean .hud-bottom {
+  display: none !important;
+}
+
+.restore-hud-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 25;
+}
+
+.restore-hud-btn.hidden {
+  display: none;
 }
 
 /* HUD Superior */
@@ -134,6 +163,11 @@ body {
   border-color: rgba(94, 234, 212, 0.45);
 }
 
+.step-btn.active[data-step="pose"] {
+  background: #0284c7;
+  border-color: rgba(125, 211, 252, 0.55);
+}
+
 .step-btn.ready-pulse:not(:disabled):not(.active) {
   background: rgba(2, 132, 199, 0.25);
   color: #7dd3fc;
@@ -196,6 +230,66 @@ body {
 
 .action-btn:active {
   transform: scale(0.98);
+}
+
+/* Painel de Inspeção (Etapa 4) */
+.inspect-panel {
+  position: fixed;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 7px 10px;
+  border-radius: 12px;
+  z-index: 16;
+}
+
+.inspect-panel.hidden {
+  display: none !important;
+}
+
+.inspect-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.inspect-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(2, 132, 199, 0.22);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.inspect-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inspect-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.95);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inspect-btn.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #ffffff;
 }
 
 /* Botão de minimizar/expandir compartilhado */
@@ -614,10 +708,15 @@ body {
   box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.28);
 }
 
+.tool-badge .dot.inspect-mode {
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
+}
+
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 64px;
+  bottom: 108px;
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100vw - 24px);
@@ -685,6 +784,16 @@ body {
     min-height: 34px;
     padding: 5px 9px;
     font-size: 11px;
+  }
+
+  .inspect-panel {
+    bottom: 54px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    transform: none;
+    padding: 6px 8px;
+    border-radius: 11px;
   }
 
   .paint-panel {
@@ -771,7 +880,7 @@ body {
   }
 
   .toast {
-    bottom: 104px;
+    bottom: 106px;
     font-size: 11px;
     padding: 8px 14px;
   }
@@ -804,6 +913,10 @@ body {
     min-height: 34px;
     padding: 4px 8px;
     font-size: 11px;
+  }
+
+  .inspect-panel {
+    bottom: 50px;
   }
 
   .paint-panel {
