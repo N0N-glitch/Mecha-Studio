@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Mecha Kit Studio — Passo 1</title>
+  <link rel="stylesheet" href="css/style.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Barra Superior -->
+  <header class="hud-top">
+    <div class="brand">
+      <span class="badge">RX-01</span>
+      <h1>Mecha Kit Studio</h1>
+    </div>
+
+    <nav class="step-bar">
+      <button class="step-btn active" data-step="cut">1. Cartelas / Corte</button>
+      <button class="step-btn" data-step="assemble" disabled title="Disponível no Passo 2">2. Montagem</button>
+      <button class="step-btn" data-step="paint" disabled title="Disponível no Passo 3">3. Pintura</button>
+      <button class="step-btn" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
+    </nav>
+
+    <div class="actions">
+      <div class="progress-pill">
+        Peças soltas: <strong id="cut-count">0</strong>/<span id="total-count">2</span>
+      </div>
+      <button id="btn-reset-camera" class="action-btn" title="Centralizar câmera">
+        ↺ Resetar Câmera
+      </button>
+    </div>
+  </header>
+
+  <!-- Bandeja de Peças (Lateral Direita) -->
+  <aside class="tray-panel">
+    <div class="tray-header">
+      <h2>Bandeja de Peças</h2>
+      <span class="tray-subtitle">Peças destacadas da cartela A</span>
+    </div>
+    <ul id="parts-tray" class="parts-list">
+      <li class="empty-msg">Clique nos pinos laranja/brancos para cortar com o alicate.</li>
+    </ul>
+  </aside>
+
+  <!-- Dica de Controles (Rodapé) -->
+  <footer class="hud-bottom">
+    <div class="tool-badge">
+      <span class="dot"></span> Ferramenta ativa: <strong>Alicate de Precisão</strong>
+    </div>
+    <div class="controls-hint">
+      Clique nos pinos para cortar • Arraste (Esq/Dir) para orbitar • Scroll para zoom • Shift + Arraste para mover
+    </div>
+  </footer>
+
+  <!-- Toast de Feedback -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
