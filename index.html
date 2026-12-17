@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Mecha Kit Studio — Passo 4</title>
+  <title>Mecha Studio</title>
   <link rel="stylesheet" href="css/style.css" />
 
   <script type="importmap">
@@ -18,20 +18,36 @@
 <body>
   <div id="canvas-container"></div>
 
+  <!-- Biblioteca de Kits (Tela Inicial) -->
+  <section id="library-screen" class="library-screen" aria-label="Biblioteca de Kits">
+    <div class="library-card">
+      <div class="library-header">
+        <span class="badge">MECHA STUDIO</span>
+        <h2>Biblioteca de Kits</h2>
+        <p>Escolha um kit para iniciar na bancada. O RX-01 é o kit inicial simples; o MG-02 traz subpeças detalhadas.</p>
+      </div>
+
+      <div id="kit-catalog" class="kit-grid"></div>
+    </div>
+  </section>
+
   <!-- Barra Superior -->
-  <header class="hud-top">
+  <header id="hud-top" class="hud-top hidden">
     <div class="top-row">
       <div class="brand">
-        <span class="badge">RX-01</span>
-        <h1>Mecha Kit Studio</h1>
+        <button id="btn-open-library" class="action-btn" type="button" title="Voltar à Biblioteca de Kits">
+          ☰ Kits
+        </button>
+        <span id="active-kit-badge" class="badge">RX-01</span>
+        <h1 id="active-kit-title">Mecha Studio</h1>
       </div>
 
       <div class="actions">
         <div class="progress-pill">
-          Cort.: <strong id="cut-count">0</strong>/<span id="total-count">3</span>
+          Cort.: <strong id="cut-count">0</strong>/<span id="total-count">5</span>
         </div>
         <div class="progress-pill">
-          Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">3</span>
+          Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">5</span>
         </div>
         <button id="btn-reset-camera" class="action-btn" type="button" title="Centralizar câmera">
           ↺ Câmera
@@ -41,11 +57,23 @@
 
     <nav class="step-bar" aria-label="Etapas da montagem">
       <button class="step-btn active" type="button" data-step="cut">1. Corte</button>
+      <button class="step-btn" type="button" data-step="prep">1.5. Pré-Mont.</button>
       <button class="step-btn" type="button" data-step="assemble">2. Montagem</button>
       <button class="step-btn" type="button" data-step="paint">3. Pintura</button>
       <button class="step-btn" type="button" data-step="pose">4. Inspeção</button>
     </nav>
   </header>
+
+  <!-- Painel de Pré-Montagem / Saquinhos Plásticos -->
+  <section id="prep-panel" class="prep-panel hidden" aria-label="Pré-Montagem e Saquinhos">
+    <div class="prep-header">
+      <div>
+        <h2>Pré-Montagem • Saquinhos</h2>
+        <span class="prep-subtitle">Arraste o dedo/cursor sobre cada saquinho para rasgar e abrir</span>
+      </div>
+    </div>
+    <div id="bag-list" class="bag-list"></div>
+  </section>
 
   <!-- Painel de Inspeção (Etapa 4) -->
   <section id="inspect-panel" class="inspect-panel hidden" aria-label="Controles de Inspeção">
@@ -107,12 +135,12 @@
     </div>
   </section>
 
-  <!-- Bandeja de Peças (Visível apenas em 1. Corte e 2. Montagem) -->
-  <aside id="tray-panel" class="tray-panel" aria-label="Bandeja de Peças">
+  <!-- Bandeja de Peças (Visível em 1. Corte, 1.5. Pré-Mont. e 2. Montagem) -->
+  <aside id="tray-panel" class="tray-panel hidden" aria-label="Bandeja de Peças">
     <div class="tray-header">
       <div class="tray-title-group">
         <h2>Bandeja de Peças</h2>
-        <span id="tray-subtitle" class="tray-subtitle">Peças destacadas da cartela A</span>
+        <span id="tray-subtitle" class="tray-subtitle">Peças destacadas da cartela</span>
       </div>
       <button
         id="btn-toggle-tray"
@@ -142,7 +170,7 @@
   </aside>
 
   <!-- Dica de Controles (Rodapé) -->
-  <footer class="hud-bottom">
+  <footer id="hud-bottom" class="hud-bottom hidden">
     <div class="tool-badge">
       <span id="tool-dot" class="dot"></span>
       <span>Ferramenta: <strong id="active-tool-label">Alicate de Precisão</strong></span>
@@ -165,13 +193,16 @@
       const togglePaintBtn = document.getElementById('btn-toggle-paint');
       const paintBody = document.getElementById('paint-body');
 
+      const prepPanel = document.getElementById('prep-panel');
       const inspectPanel = document.getElementById('inspect-panel');
+      const libraryScreen = document.getElementById('library-screen');
       const cutCountEl = document.getElementById('cut-count');
       const assembledCountEl = document.getElementById('assembled-count');
       const goAssembleBtn = document.getElementById('btn-go-assemble');
       const assembleStepBtn = document.querySelector('.step-btn[data-step="assemble"]');
       const paintStepBtn = document.querySelector('.step-btn[data-step="paint"]');
       const poseStepBtn = document.querySelector('.step-btn[data-step="pose"]');
+      const prepStepBtn = document.querySelector('.step-btn[data-step="prep"]');
       const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
 
       function setTrayCollapsed(collapsed) {
@@ -192,26 +223,29 @@
         togglePaintBtn.textContent = collapsed ? '+' : '−';
       }
 
-      function syncTrayVisibilityForStep(isInPaintStep, isInPoseStep) {
-        if (!trayPanel) return;
-        const hideTray = isInPaintStep || isInPoseStep;
-        trayPanel.classList.toggle('hidden', hideTray);
-        trayPanel.hidden = hideTray;
-        trayPanel.style.display = hideTray ? 'none' : '';
-      }
-
       function syncStepAndAssembleState() {
+        const isLibraryOpen = libraryScreen && !libraryScreen.classList.contains('hidden');
         const cutCount = Number(cutCountEl ? cutCountEl.textContent : 0);
         const assembledCount = Number(assembledCountEl ? assembledCountEl.textContent : 0);
         const hasUnassembledCutParts = cutCount > assembledCount;
         const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
         const isInPaintStep = paintStepBtn && paintStepBtn.classList.contains('active');
         const isInPoseStep = poseStepBtn && poseStepBtn.classList.contains('active');
+        const isInPrepStep = prepStepBtn && prepStepBtn.classList.contains('active');
 
-        syncTrayVisibilityForStep(isInPaintStep, isInPoseStep);
+        const hideTray = isLibraryOpen || isInPaintStep || isInPoseStep;
+        if (trayPanel) {
+          trayPanel.classList.toggle('hidden', hideTray);
+          trayPanel.hidden = hideTray;
+          trayPanel.style.display = hideTray ? 'none' : '';
+        }
+
+        if (prepPanel) {
+          prepPanel.classList.toggle('hidden', isLibraryOpen || !isInPrepStep);
+        }
 
         if (inspectPanel) {
-          inspectPanel.classList.toggle('hidden', !isInPoseStep);
+          inspectPanel.classList.toggle('hidden', isLibraryOpen || !isInPoseStep);
         }
 
         if (isInPaintStep) {
@@ -219,11 +253,15 @@
         }
 
         if (assembleStepBtn) {
-          assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep && !isInPoseStep);
+          assembleStepBtn.classList.toggle(
+            'ready-pulse',
+            !isLibraryOpen && hasUnassembledCutParts && !isInAssembleStep && !isInPoseStep
+          );
         }
 
         if (goAssembleBtn) {
-          const showGoAssemble = hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep && !isInPoseStep;
+          const showGoAssemble =
+            !isLibraryOpen && hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep && !isInPoseStep;
           goAssembleBtn.classList.toggle('hidden', !showGoAssemble);
         }
       }
@@ -235,7 +273,7 @@
         });
       }
 
-      [cutStepBtn, assembleStepBtn, paintStepBtn, poseStepBtn].forEach(function (btn) {
+      [cutStepBtn, prepStepBtn, assembleStepBtn, paintStepBtn, poseStepBtn].forEach(function (btn) {
         if (!btn) return;
         btn.addEventListener('click', function () {
           setTimeout(syncStepAndAssembleState, 0);
