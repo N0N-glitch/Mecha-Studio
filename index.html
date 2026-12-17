@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Mecha Kit Studio — Passo 2</title>
+  <title>Mecha Kit Studio — Passo 3</title>
   <link rel="stylesheet" href="css/style.css" />
 
   <script type="importmap">
@@ -42,10 +42,36 @@
     <nav class="step-bar" aria-label="Etapas da montagem">
       <button class="step-btn active" type="button" data-step="cut">1. Corte</button>
       <button class="step-btn" type="button" data-step="assemble">2. Montagem</button>
-      <button class="step-btn" type="button" data-step="paint" disabled title="Disponível no Passo 3">3. Pintura</button>
+      <button class="step-btn" type="button" data-step="paint">3. Pintura</button>
       <button class="step-btn" type="button" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
     </nav>
   </header>
+
+  <!-- Painel de Pintura (Etapa 3) -->
+  <section id="paint-panel" class="paint-panel hidden" aria-label="Ferramentas de Pintura">
+    <div class="paint-header">
+      <h2>Pintura</h2>
+      <div class="paint-mode-switch">
+        <button id="btn-mode-brush" class="mini-mode-btn active" type="button">Pincel</button>
+        <button id="btn-mode-airbrush" class="mini-mode-btn" type="button">Aerógrafo</button>
+      </div>
+    </div>
+
+    <div class="paint-group">
+      <span class="paint-label">Acabamento</span>
+      <div id="paint-finishes" class="finish-row"></div>
+    </div>
+
+    <div class="paint-group">
+      <span class="paint-label">Cores</span>
+      <div id="paint-swatches" class="swatch-grid"></div>
+    </div>
+
+    <div class="paint-actions">
+      <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
+      <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
+    </div>
+  </section>
 
   <!-- Bandeja de Peças -->
   <aside id="tray-panel" class="tray-panel" aria-label="Bandeja de Peças">
