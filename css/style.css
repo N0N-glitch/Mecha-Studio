@@ -28,10 +28,126 @@ body {
   z-index: 1;
 }
 
-/* Superfície escura limpa de estúdio sem blur pesado sobre o WebGL */
+/* Biblioteca de Kits inicial */
+.library-screen {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 40;
+  overflow-y: auto;
+}
+
+.library-screen.hidden {
+  display: none !important;
+}
+
+.library-card {
+  width: 100%;
+  max-width: 680px;
+  background: rgba(15, 23, 42, 0.98);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.library-header h2 {
+  font-size: 20px;
+  font-weight: 800;
+  margin-top: 8px;
+  color: #f8fafc;
+}
+
+.library-header p {
+  font-size: 13px;
+  color: #cbd5e1;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.kit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.kit-card {
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kit-tier-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.25);
+  color: #5eead4;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+}
+
+.kit-tier-tag.advanced {
+  background: rgba(168, 85, 247, 0.25);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.4);
+}
+
+.kit-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-top: 8px;
+  color: #f8fafc;
+}
+
+.kit-card p {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.kit-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 8px;
+}
+
+.kit-open-btn {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #2dd4bf;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.kit-open-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* Superfície escura limpa de estúdio */
 .hud-top,
 .inspect-panel,
 .paint-panel,
+.prep-panel,
 .tray-panel,
 .tool-badge,
 .controls-hint,
@@ -41,10 +157,15 @@ body {
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
 }
 
-/* Modo Tela Limpa (oculta HUD de edição mantendo botão de restauração) */
+.hud-top.hidden,
+.hud-bottom.hidden {
+  display: none !important;
+}
+
 body.hud-clean .hud-top,
 body.hud-clean .inspect-panel,
 body.hud-clean .paint-panel,
+body.hud-clean .prep-panel,
 body.hud-clean .tray-panel,
 body.hud-clean .hud-bottom {
   display: none !important;
@@ -99,7 +220,7 @@ body.hud-clean .hud-bottom {
   min-width: 0;
 }
 
-.brand .badge {
+.badge {
   background: #0d9488;
   color: #ffffff;
   font-size: 11px;
@@ -140,10 +261,10 @@ body.hud-clean .hud-bottom {
   flex: 1 1 0;
   border: 1px solid transparent;
   background: transparent;
-  min-height: 38px;
-  padding: 6px 10px;
+  min-height: 36px;
+  padding: 6px 8px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #cbd5e1;
   cursor: pointer;
@@ -212,14 +333,13 @@ body.hud-clean .hud-bottom {
   min-height: 36px;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
   white-space: nowrap;
 }
 
@@ -228,8 +348,116 @@ body.hud-clean .hud-bottom {
   border-color: #38bdf8;
 }
 
-.action-btn:active {
-  transform: scale(0.98);
+/* Painel de Pré-Montagem / Saquinhos */
+.prep-panel {
+  position: fixed;
+  top: 122px;
+  left: 12px;
+  width: 310px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 190px);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  z-index: 17;
+}
+
+.prep-panel.hidden {
+  display: none !important;
+}
+
+.prep-header h2 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.prep-subtitle {
+  font-size: 11px;
+  color: #94a3b8;
+  display: block;
+  margin-top: 2px;
+}
+
+.bag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bag-card {
+  position: relative;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bag-card.opened {
+  border-color: rgba(45, 212, 191, 0.45);
+  background: rgba(19, 78, 74, 0.35);
+}
+
+.bag-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bag-status {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.22);
+  color: #fdba74;
+  border: 1px solid rgba(251, 146, 60, 0.35);
+}
+
+.bag-card.opened .bag-status {
+  background: rgba(45, 212, 191, 0.22);
+  color: #5eead4;
+  border-color: rgba(94, 234, 212, 0.4);
+}
+
+.bag-tear-zone {
+  position: relative;
+  height: 76px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(226, 232, 240, 0.16), rgba(148, 163, 184, 0.08));
+  border: 1px dashed rgba(226, 232, 240, 0.45);
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bag-tear-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bag-hint-label {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e8f0;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
 /* Painel de Inspeção (Etapa 4) */
@@ -292,7 +520,7 @@ body.hud-clean .hud-bottom {
   color: #ffffff;
 }
 
-/* Botão de minimizar/expandir compartilhado */
+/* Botão minimizar compartilhado */
 .panel-toggle-btn {
   width: 34px;
   height: 34px;
@@ -308,18 +536,12 @@ body.hud-clean .hud-bottom {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.panel-toggle-btn:hover {
-  background: #334155;
-  border-color: #38bdf8;
 }
 
 /* Painel de Pintura */
 .paint-panel {
   position: fixed;
-  top: 118px;
+  top: 122px;
   left: 12px;
   width: 262px;
   max-width: calc(100vw - 24px);
@@ -417,7 +639,6 @@ body.hud-clean .hud-bottom {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .finish-btn.active {
@@ -437,7 +658,6 @@ body.hud-clean .hud-bottom {
   border-radius: 8px;
   border: 2px solid rgba(255, 255, 255, 0.22);
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .swatch-btn.active {
@@ -463,19 +683,14 @@ body.hud-clean .hud-bottom {
   cursor: pointer;
 }
 
-.paint-sec-btn:hover {
-  border-color: #c084fc;
-  background: #334155;
-}
-
 /* Bandeja de Peças */
 .tray-panel {
   position: fixed;
-  top: 118px;
+  top: 122px;
   right: 12px;
   width: 256px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 184px);
+  max-height: calc(100vh - 190px);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -531,20 +746,6 @@ body.hud-clean .hud-bottom {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
-  transition: transform 0.12s ease, filter 0.15s ease;
-}
-
-.go-assemble-btn:hover {
-  filter: brightness(1.08);
-}
-
-.go-assemble-btn:active {
-  transform: scale(0.98);
 }
 
 .go-assemble-btn.hidden {
@@ -579,13 +780,12 @@ body.hud-clean .hud-bottom {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 42px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 7px 10px;
   background: rgba(30, 41, 59, 0.92);
   border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 10px;
   font-size: 12px;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .tray-item.selectable {
@@ -601,12 +801,6 @@ body.hud-clean .hud-bottom {
   border-color: #38bdf8;
   background: rgba(2, 132, 199, 0.28);
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
-}
-
-.tray-item.assembled {
-  background: rgba(15, 23, 42, 0.72);
-  border-color: rgba(100, 116, 139, 0.25);
-  opacity: 0.92;
 }
 
 .tray-item-info {
@@ -685,10 +879,6 @@ body.hud-clean .hud-bottom {
   max-width: 100%;
 }
 
-.tool-badge strong {
-  color: #f8fafc;
-}
-
 .tool-badge .dot {
   width: 8px;
   height: 8px;
@@ -728,9 +918,7 @@ body.hud-clean .hud-bottom {
   font-size: 12px;
   font-weight: 500;
   text-align: center;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  z-index: 30;
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 50;
 }
 
 .toast.hidden {
@@ -739,7 +927,6 @@ body.hud-clean .hud-bottom {
   pointer-events: none;
 }
 
-/* Responsividade Mobile / Portrait e Landscape */
 @media (max-width: 768px) {
   .hud-top {
     top: 8px;
@@ -751,39 +938,22 @@ body.hud-clean .hud-bottom {
     border-radius: 12px;
   }
 
-  .top-row {
-    gap: 6px;
-  }
-
-  .brand h1 {
-    font-size: 13px;
-  }
-
-  .step-bar {
-    gap: 4px;
-    padding: 3px;
-  }
-
   .step-btn {
-    min-height: 36px;
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-
-  .actions {
-    gap: 5px;
-  }
-
-  .progress-pill {
     min-height: 34px;
-    padding: 5px 8px;
-    font-size: 11px;
+    padding: 5px 6px;
+    font-size: 10px;
   }
 
-  .action-btn {
-    min-height: 34px;
-    padding: 5px 9px;
-    font-size: 11px;
+  .prep-panel,
+  .paint-panel,
+  .tray-panel {
+    top: auto;
+    bottom: 54px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: calc(100vw - 16px);
+    max-height: 30vh;
   }
 
   .inspect-panel {
@@ -792,71 +962,6 @@ body.hud-clean .hud-bottom {
     right: 8px;
     width: auto;
     transform: none;
-    padding: 6px 8px;
-    border-radius: 11px;
-  }
-
-  .paint-panel {
-    top: auto;
-    bottom: 54px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: calc(100vw - 16px);
-    padding: 8px 10px;
-    gap: 7px;
-    border-radius: 12px;
-  }
-
-  .paint-panel.collapsed {
-    padding: 6px 10px;
-  }
-
-  .swatch-grid {
-    grid-template-columns: repeat(8, 1fr);
-    gap: 4px;
-  }
-
-  .swatch-btn {
-    height: 26px;
-  }
-
-  .tray-panel {
-    top: auto;
-    bottom: 54px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: calc(100vw - 16px);
-    max-height: 28vh;
-    padding: 8px 10px;
-    border-radius: 12px;
-    gap: 6px;
-  }
-
-  .tray-panel.collapsed {
-    width: auto;
-    max-height: none;
-    padding: 6px 10px;
-  }
-
-  .tray-header h2 {
-    font-size: 12px;
-  }
-
-  .tray-subtitle {
-    font-size: 10px;
-  }
-
-  .panel-toggle-btn {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-  }
-
-  .go-assemble-btn {
-    min-height: 36px;
-    font-size: 11px;
   }
 
   .hud-bottom {
@@ -864,77 +969,14 @@ body.hud-clean .hud-bottom {
     left: 8px;
     right: 8px;
     max-width: calc(100vw - 16px);
-    gap: 6px;
   }
 
   .tool-badge {
     width: 100%;
-    justify-content: flex-start;
-    min-height: 36px;
-    padding: 6px 10px;
     font-size: 11px;
   }
 
   .controls-hint {
     display: none;
-  }
-
-  .toast {
-    bottom: 106px;
-    font-size: 11px;
-    padding: 8px 14px;
-  }
-}
-
-@media (max-width: 900px) and (orientation: landscape) {
-  .hud-top {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    top: 6px;
-    left: 8px;
-    right: 8px;
-    max-width: calc(100vw - 16px);
-    padding: 5px 8px;
-    gap: 5px;
-  }
-
-  .top-row {
-    width: auto;
-    flex: 1 1 auto;
-  }
-
-  .step-bar {
-    width: auto;
-    flex: 0 1 auto;
-  }
-
-  .step-btn {
-    min-height: 34px;
-    padding: 4px 8px;
-    font-size: 11px;
-  }
-
-  .inspect-panel {
-    bottom: 50px;
-  }
-
-  .paint-panel {
-    top: 54px;
-    bottom: auto;
-    left: 8px;
-    right: auto;
-    width: 224px;
-    max-height: calc(100vh - 108px);
-    overflow-y: auto;
-  }
-
-  .tray-panel {
-    top: 54px;
-    bottom: 48px;
-    right: 8px;
-    left: auto;
-    width: 220px;
-    max-height: calc(100vh - 108px);
   }
 }
