@@ -25,8 +25,8 @@
       <h1>Mecha Kit Studio</h1>
     </div>
 
-    <nav class="step-bar">
-      <button class="step-btn active" data-step="cut">1. Cartelas / Corte</button>
+    <nav class="step-bar" aria-label="Etapas da montagem">
+      <button class="step-btn active" data-step="cut">1. Corte</button>
       <button class="step-btn" data-step="assemble">2. Montagem</button>
       <button class="step-btn" data-step="paint" disabled title="Disponível no Passo 3">3. Pintura</button>
       <button class="step-btn" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
@@ -34,42 +34,82 @@
 
     <div class="actions">
       <div class="progress-pill">
-        Cortadas: <strong id="cut-count">0</strong>/<span id="total-count">3</span>
+        Cort.: <strong id="cut-count">0</strong>/<span id="total-count">3</span>
       </div>
       <div class="progress-pill">
-        Montadas: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">3</span>
+        Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">3</span>
       </div>
       <button id="btn-reset-camera" class="action-btn" title="Centralizar câmera">
-        ↺ Resetar Câmera
+        ↺ Câmera
       </button>
     </div>
   </header>
 
-  <!-- Bandeja de Peças (Lateral Direita) -->
-  <aside class="tray-panel">
+  <!-- Bandeja de Peças -->
+  <aside id="tray-panel" class="tray-panel" aria-label="Bandeja de Peças">
     <div class="tray-header">
-      <h2>Bandeja de Peças</h2>
-      <span id="tray-subtitle" class="tray-subtitle">Peças destacadas da cartela A</span>
+      <div class="tray-title-group">
+        <h2>Bandeja de Peças</h2>
+        <span id="tray-subtitle" class="tray-subtitle">Peças destacadas da cartela A</span>
+      </div>
+      <button
+        id="btn-toggle-tray"
+        class="tray-toggle-btn"
+        type="button"
+        aria-expanded="true"
+        aria-controls="tray-body"
+        title="Minimizar ou expandir bandeja"
+      >
+        −
+      </button>
     </div>
-    <ul id="parts-tray" class="parts-list">
-      <li class="empty-msg">Clique nos pinos laranja para cortar com o alicate.</li>
-    </ul>
+    <div id="tray-body" class="tray-body">
+      <ul id="parts-tray" class="parts-list">
+        <li class="empty-msg">Clique nos pinos laranja para cortar com o alicate.</li>
+      </ul>
+    </div>
   </aside>
 
   <!-- Dica de Controles (Rodapé) -->
   <footer class="hud-bottom">
     <div class="tool-badge">
       <span id="tool-dot" class="dot"></span>
-      Ferramenta ativa: <strong id="active-tool-label">Alicate de Precisão</strong>
+      <span>Ferramenta: <strong id="active-tool-label">Alicate de Precisão</strong></span>
     </div>
     <div id="controls-hint" class="controls-hint">
-      Clique nos pinos para cortar • Arraste (Esq/Dir) para orbitar • Scroll para zoom • Shift + Arraste para mover
+      Clique nos pinos para cortar • Arraste para orbitar • Scroll para zoom • Shift + Arraste para mover
     </div>
   </footer>
 
   <!-- Toast de Feedback -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script>
+    (function () {
+      const trayPanel = document.getElementById('tray-panel');
+      const toggleBtn = document.getElementById('btn-toggle-tray');
+      const trayBody = document.getElementById('tray-body');
+
+      if (!trayPanel || !toggleBtn || !trayBody) return;
+
+      function setTrayCollapsed(collapsed) {
+        trayPanel.classList.toggle('collapsed', collapsed);
+        trayBody.hidden = collapsed;
+        toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+        toggleBtn.textContent = collapsed ? '+' : '−';
+      }
+
+      if (window.innerWidth <= 768) {
+        setTrayCollapsed(true);
+      }
+
+      toggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const isCollapsed = trayPanel.classList.contains('collapsed');
+        setTrayCollapsed(!isCollapsed);
+      });
+    })();
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
