@@ -145,8 +145,7 @@ body {
 .inspect-panel,
 .paint-panel,
 .tray-panel,
-.tool-badge,
-.controls-hint,
+.expand-top-btn,
 .restore-hud-btn {
   background: rgba(15, 23, 42, 0.94);
   border: 1px solid rgba(148, 163, 184, 0.25);
@@ -154,22 +153,41 @@ body {
 }
 
 .hud-top.hidden,
-.hud-bottom.hidden,
 .runner-selector.hidden,
 .inspect-panel.hidden,
 .paint-panel.hidden,
 .tray-panel.hidden,
+.expand-top-btn.hidden,
 .restore-hud-btn.hidden {
   display: none !important;
 }
 
+body.top-collapsed .hud-top,
+body.top-collapsed .runner-selector {
+  display: none !important;
+}
+
 body.hud-clean .hud-top,
+body.hud-clean .expand-top-btn,
 body.hud-clean .runner-selector,
 body.hud-clean .inspect-panel,
 body.hud-clean .paint-panel,
-body.hud-clean .tray-panel,
-body.hud-clean .hud-bottom {
+body.hud-clean .tray-panel {
   display: none !important;
+}
+
+.expand-top-btn {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 22;
 }
 
 .restore-hud-btn {
@@ -189,10 +207,10 @@ body.hud-clean .hud-bottom {
 /* HUD Superior */
 .hud-top {
   position: fixed;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  max-width: calc(100vw - 24px);
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  max-width: calc(100vw - 20px);
   padding: 8px 10px;
   border-radius: 14px;
   display: flex;
@@ -285,8 +303,8 @@ body.hud-clean .hud-bottom {
 .progress-pill {
   background: rgba(30, 41, 59, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.2);
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 34px;
+  padding: 5px 9px;
   border-radius: 9px;
   font-size: 12px;
   color: #cbd5e1;
@@ -304,10 +322,10 @@ body.hud-clean .hud-bottom {
   border: 1px solid rgba(148, 163, 184, 0.35);
   background: rgba(30, 41, 59, 0.96);
   color: #f8fafc;
-  min-height: 36px;
+  min-height: 34px;
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 11px;
+  padding: 5px 10px;
   border-radius: 9px;
   cursor: pointer;
   display: inline-flex;
@@ -320,10 +338,10 @@ body.hud-clean .hud-bottom {
 /* Seletor de Cartelas (Etapa 1. Corte) */
 .runner-selector {
   position: fixed;
-  top: 120px;
-  left: 12px;
-  max-width: calc(100vw - 24px);
-  padding: 8px 10px;
+  top: 122px;
+  left: 10px;
+  max-width: calc(100vw - 20px);
+  padding: 7px 9px;
   border-radius: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -353,10 +371,10 @@ body.hud-clean .hud-bottom {
 /* Painel de Inspeção */
 .inspect-panel {
   position: fixed;
-  bottom: 58px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 20px);
   padding: 7px 10px;
   border-radius: 12px;
   z-index: 16;
@@ -409,10 +427,10 @@ body.hud-clean .hud-bottom {
 /* Painel de Pintura */
 .paint-panel {
   position: fixed;
-  top: 120px;
-  left: 12px;
+  top: 122px;
+  left: 10px;
   width: 262px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 20px);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -533,11 +551,11 @@ body.hud-clean .hud-bottom {
 /* Painel Lateral de Peças / Subconjuntos */
 .tray-panel {
   position: fixed;
-  top: 120px;
-  right: 12px;
+  top: 122px;
+  right: 10px;
   width: 272px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 185px);
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 144px);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -645,64 +663,10 @@ body.hud-clean .hud-bottom {
   border-color: rgba(125, 211, 252, 0.35);
 }
 
-/* Rodapé */
-.hud-bottom {
-  position: fixed;
-  bottom: 12px;
-  left: 12px;
-  right: 12px;
-  max-width: calc(100vw - 24px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-  z-index: 15;
-}
-
-.tool-badge,
-.controls-hint {
-  pointer-events: auto;
-  min-height: 36px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  font-size: 12px;
-  color: #e2e8f0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-}
-
-.tool-badge .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fb923c;
-  box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.25);
-  flex-shrink: 0;
-}
-
-.tool-badge .dot.assemble-mode {
-  background: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
-}
-
-.tool-badge .dot.paint-mode {
-  background: #c084fc;
-  box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.28);
-}
-
-.tool-badge .dot.inspect-mode {
-  background: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
-}
-
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 108px;
+  bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100vw - 24px);
@@ -734,6 +698,11 @@ body.hud-clean .hud-bottom {
     border-radius: 12px;
   }
 
+  .expand-top-btn {
+    top: 8px;
+    left: 8px;
+  }
+
   .step-btn {
     min-height: 34px;
     padding: 5px 6px;
@@ -749,7 +718,7 @@ body.hud-clean .hud-bottom {
   .paint-panel,
   .tray-panel {
     top: auto;
-    bottom: 54px;
+    bottom: 12px;
     left: 8px;
     right: 8px;
     width: auto;
@@ -758,26 +727,10 @@ body.hud-clean .hud-bottom {
   }
 
   .inspect-panel {
-    bottom: 54px;
+    bottom: 12px;
     left: 8px;
     right: 8px;
     width: auto;
     transform: none;
-  }
-
-  .hud-bottom {
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
-    max-width: calc(100vw - 16px);
-  }
-
-  .tool-badge {
-    width: 100%;
-    font-size: 11px;
-  }
-
-  .controls-hint {
-    display: none;
   }
 }
