@@ -241,7 +241,7 @@ body {
 }
 
 .paint-panel.hidden {
-  display: none;
+  display: none !important;
 }
 
 .paint-panel.collapsed {
@@ -392,6 +392,10 @@ body {
   gap: 8px;
   z-index: 15;
   transition: width 0.2s ease, padding 0.2s ease, gap 0.2s ease, border-radius 0.2s ease;
+}
+
+.tray-panel.hidden {
+  display: none !important;
 }
 
 .tray-panel.collapsed {
@@ -699,10 +703,10 @@ body {
     font-size: 11px;
   }
 
-  /* Quando a bandeja recolhe na pintura, o painel desce para liberar o centro 3D */
+  /* Na pintura a bandeja fica oculta, então o painel desce direto acima do rodapé */
   .paint-panel {
     top: auto;
-    bottom: 104px;
+    bottom: 54px;
     left: 8px;
     right: 8px;
     width: auto;
@@ -710,10 +714,6 @@ body {
     padding: 8px 10px;
     gap: 7px;
     border-radius: 12px;
-  }
-
-  .paint-panel:not(.tray-collapsed) {
-    bottom: 152px;
   }
 
   .paint-panel.collapsed {
@@ -729,7 +729,7 @@ body {
     height: 26px;
   }
 
-  /* Bandeja compacta e recolhível sem cobrir o centro 3D */
+  /* Bandeja compacta e recolhível nos modos 1. Corte e 2. Montagem */
   .tray-panel {
     top: auto;
     bottom: 54px;
@@ -737,7 +737,7 @@ body {
     right: 8px;
     width: auto;
     max-width: calc(100vw - 16px);
-    max-height: 26vh;
+    max-height: 28vh;
     padding: 8px 10px;
     border-radius: 12px;
     gap: 6px;
@@ -789,7 +789,7 @@ body {
   }
 
   .toast {
-    bottom: 148px;
+    bottom: 104px;
     font-size: 11px;
     padding: 8px 14px;
   }
