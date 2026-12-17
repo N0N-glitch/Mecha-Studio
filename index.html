@@ -52,11 +52,19 @@
         <button id="btn-reset-camera" class="action-btn" type="button" title="Centralizar câmera">
           ↺ Câmera
         </button>
+        <button id="btn-collapse-top" class="action-btn" type="button" title="Esconder painel superior">
+          ▲ Recolher
+        </button>
       </div>
     </div>
 
     <nav id="step-bar" class="step-bar" aria-label="Etapas da montagem"></nav>
   </header>
+
+  <!-- Botão flutuante para reabrir a área superior quando recolhida -->
+  <button id="btn-expand-top" class="expand-top-btn hidden" type="button" title="Mostrar painel superior">
+    ▼ Painel
+  </button>
 
   <!-- Seletor de Cartelas (Apenas na Etapa 1. Corte) -->
   <section id="runner-selector" class="runner-selector hidden" aria-label="Inventário de Cartelas"></section>
@@ -117,17 +125,6 @@
 
     <ul id="parts-tray" class="parts-list"></ul>
   </aside>
-
-  <!-- Dica de Controles (Rodapé) -->
-  <footer id="hud-bottom" class="hud-bottom hidden">
-    <div class="tool-badge">
-      <span id="tool-dot" class="dot"></span>
-      <span>Ferramenta: <strong id="active-tool-label">Alicate de Precisão</strong></span>
-    </div>
-    <div id="controls-hint" class="controls-hint">
-      Clique nos pinos laranja para cortar • Arraste para orbitar • Scroll para zoom
-    </div>
-  </footer>
 
   <!-- Toast de Feedback -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
