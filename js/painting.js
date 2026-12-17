@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildPartMesh } from './assembly.js';
 
 export const PAINT_COLORS = [
-  { id: 'mecha-white', name: 'Branco Estúdio', hex: '#f1f5f9' },
+  { id: 'mecha-white', name: 'Branco Estúdio', hex: '#f8fafc' },
   { id: 'cobalt-blue', name: 'Azul Cobalto', hex: '#2563eb' },
   { id: 'crimson-red', name: 'Vermelho Carmesim', hex: '#dc2626' },
   { id: 'signal-yellow', name: 'Amarelo Sinal', hex: '#facc15' },
@@ -13,9 +13,9 @@ export const PAINT_COLORS = [
 ];
 
 export const PAINT_FINISHES = [
-  { id: 'matte', label: 'Fosco', roughness: 0.78, metalness: 0.04 },
-  { id: 'gloss', label: 'Brilhante', roughness: 0.16, metalness: 0.12 },
-  { id: 'metallic', label: 'Metálico', roughness: 0.28, metalness: 0.82 }
+  { id: 'matte', label: 'Fosco', roughness: 0.88, metalness: 0.02, envMapIntensity: 0.45 },
+  { id: 'gloss', label: 'Brilhante', roughness: 0.12, metalness: 0.08, envMapIntensity: 1.35 },
+  { id: 'metallic', label: 'Metálico', roughness: 0.24, metalness: 0.9, envMapIntensity: 1.75 }
 ];
 
 class PaintSoundFX {
@@ -89,10 +89,8 @@ export class PaintingManager {
     this.modelGroup = new THREE.Group();
     this.paintGroup.add(this.modelGroup);
 
-    // Map<partId, { group, canvas, ctx, texture, subCanvases }>
     this.partSurfaces = new Map();
     this.hitMeshes = [];
-    this.dirty = false;
 
     this.buildStand();
     this.bindEvents();
@@ -163,7 +161,8 @@ export class PaintingManager {
       child.material = new THREE.MeshStandardMaterial({
         map: texture,
         roughness: partData.roughness ?? finishSpec.roughness,
-        metalness: partData.metalness ?? finishSpec.metalness
+        metalness: partData.metalness ?? finishSpec.metalness,
+        envMapIntensity: 1.0
       });
       child.userData.paintPartId = partId;
       this.hitMeshes.push(child);
@@ -188,9 +187,6 @@ export class PaintingManager {
 
       const mesh = buildPartMesh(partData, { ghost: false });
       mesh.position.set(socket.x, socket.y, socket.z);
-      if (partData.geometryType === 'chestPlate') {
-        mesh.rotation.x = Math.PI / 2;
-      }
 
       const surface = this.createPartSurface(mesh, partId, partData);
       this.modelGroup.add(mesh);
@@ -217,7 +213,8 @@ export class PaintingManager {
       mesh: entry.mesh,
       dataUrl: entry.canvas.toDataURL(),
       roughness: entry.mesh.material.roughness,
-      metalness: entry.mesh.material.metalness
+      metalness: entry.mesh.material.metalness,
+      envMapIntensity: entry.mesh.material.envMapIntensity
     }));
   }
 
@@ -234,13 +231,13 @@ export class PaintingManager {
         entry.ctx.drawImage(img, 0, 0);
         entry.mesh.material.roughness = snap.roughness;
         entry.mesh.material.metalness = snap.metalness;
+        entry.mesh.material.envMapIntensity = snap.envMapIntensity ?? 1.0;
         entry.texture.needsUpdate = true;
       };
       img.src = snap.dataUrl;
     });
   }
 
-  // Aerógrafo: pinta a peça inteira de uma vez
   paintWholePart(partId, recordHistory = true) {
     if (!this.state.assembledParts.has(partId)) {
       if (this.callbacks.onNotify) {
@@ -267,6 +264,7 @@ export class PaintingManager {
       entry.ctx.fillRect(0, 0, entry.canvas.width, entry.canvas.height);
       entry.mesh.material.roughness = finishSpec.roughness;
       entry.mesh.material.metalness = finishSpec.metalness;
+      entry.mesh.material.envMapIntensity = finishSpec.envMapIntensity;
       entry.texture.needsUpdate = true;
     });
 
@@ -282,7 +280,6 @@ export class PaintingManager {
     }
   }
 
-  // Pincel: pinta apenas partezinhas / detalhes onde o usuário toca ou passa
   paintDetailAtHit(hit, isNewStroke = false) {
     const partId = hit.object?.userData?.paintPartId;
     if (!partId || !this.state.assembledParts.has(partId)) return;
@@ -316,7 +313,6 @@ export class PaintingManager {
       py = (((localPt.y || 0) + 1) * 0.5) * h;
     }
 
-    // Detalhe localizado pequeno (partezinha da peça)
     const radius = 14;
     targetEntry.ctx.save();
     targetEntry.ctx.fillStyle = this.state.paintColor;
@@ -324,7 +320,6 @@ export class PaintingManager {
     targetEntry.ctx.arc(px, py, radius, 0, Math.PI * 2);
     targetEntry.ctx.fill();
 
-    // Pequeno realce de detalhe no centro da pincelada
     targetEntry.ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
     targetEntry.ctx.lineWidth = 1.5;
     targetEntry.ctx.stroke();
@@ -332,6 +327,7 @@ export class PaintingManager {
 
     targetEntry.mesh.material.roughness = finishSpec.roughness;
     targetEntry.mesh.material.metalness = finishSpec.metalness;
+    targetEntry.mesh.material.envMapIntensity = finishSpec.envMapIntensity;
     targetEntry.texture.needsUpdate = true;
 
     this.state.paintedParts.add(partId);
