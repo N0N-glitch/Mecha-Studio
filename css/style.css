@@ -141,53 +141,38 @@ body {
 
 /* Superfície escura limpa */
 .hud-top,
+.collapsed-top-bar,
 .runner-selector,
 .inspect-panel,
 .paint-panel,
 .tray-panel,
-.expand-top-btn,
 .restore-hud-btn {
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
 }
 
 .hud-top.hidden,
+.collapsed-top-bar.hidden,
 .runner-selector.hidden,
 .inspect-panel.hidden,
 .paint-panel.hidden,
 .tray-panel.hidden,
-.expand-top-btn.hidden,
 .restore-hud-btn.hidden {
   display: none !important;
 }
 
-body.top-collapsed .hud-top,
-body.top-collapsed .runner-selector {
+body.top-collapsed .hud-top {
   display: none !important;
 }
 
 body.hud-clean .hud-top,
-body.hud-clean .expand-top-btn,
+body.hud-clean .collapsed-top-bar,
 body.hud-clean .runner-selector,
 body.hud-clean .inspect-panel,
 body.hud-clean .paint-panel,
 body.hud-clean .tray-panel {
   display: none !important;
-}
-
-.expand-top-btn {
-  position: fixed;
-  top: 10px;
-  left: 10px;
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  color: #f8fafc;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 22;
 }
 
 .restore-hud-btn {
@@ -216,7 +201,32 @@ body.hud-clean .tray-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 20;
+  z-index: 22;
+}
+
+/* Barra compacta quando o painel superior está recolhido */
+.collapsed-top-bar {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  max-width: calc(100vw - 20px);
+  padding: 6px 8px;
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  z-index: 23;
+}
+
+.collapsed-runner-host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .top-row {
@@ -335,19 +345,31 @@ body.hud-clean .tray-panel {
   white-space: nowrap;
 }
 
-/* Seletor de Cartelas (Etapa 1. Corte) */
+/* Seletor de Cartelas (posicionado dinamicamente abaixo do HUD no modo expandido, ou dentro da barra recolhida) */
 .runner-selector {
   position: fixed;
-  top: 122px;
+  top: 126px;
   left: 10px;
   max-width: calc(100vw - 20px);
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  z-index: 17;
+  z-index: 21;
+}
+
+.collapsed-top-bar .runner-selector {
+  position: static;
+  top: auto;
+  left: auto;
+  max-width: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  z-index: auto;
 }
 
 .runner-chip {
@@ -355,11 +377,12 @@ body.hud-clean .tray-panel {
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.92);
   color: #e2e8f0;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .runner-chip.active {
@@ -427,7 +450,7 @@ body.hud-clean .tray-panel {
 /* Painel de Pintura */
 .paint-panel {
   position: fixed;
-  top: 122px;
+  top: 126px;
   left: 10px;
   width: 262px;
   max-width: calc(100vw - 20px);
@@ -551,11 +574,11 @@ body.hud-clean .tray-panel {
 /* Painel Lateral de Peças / Subconjuntos */
 .tray-panel {
   position: fixed;
-  top: 122px;
+  top: 126px;
   right: 10px;
   width: 272px;
   max-width: calc(100vw - 20px);
-  max-height: calc(100vh - 144px);
+  max-height: calc(100vh - 148px);
   border-radius: 14px;
   padding: 12px;
   display: flex;
@@ -698,9 +721,11 @@ body.hud-clean .tray-panel {
     border-radius: 12px;
   }
 
-  .expand-top-btn {
+  .collapsed-top-bar {
     top: 8px;
     left: 8px;
+    right: 8px;
+    max-width: calc(100vw - 16px);
   }
 
   .step-btn {
@@ -710,9 +735,9 @@ body.hud-clean .tray-panel {
   }
 
   .runner-selector {
-    top: 108px;
     left: 8px;
     right: 8px;
+    max-width: calc(100vw - 16px);
   }
 
   .paint-panel,
