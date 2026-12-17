@@ -19,7 +19,9 @@ const activeKitTitle = document.getElementById('active-kit-title');
 
 const hudTop = document.getElementById('hud-top');
 const collapseTopBtn = document.getElementById('btn-collapse-top');
+const collapsedTopBar = document.getElementById('collapsed-top-bar');
 const expandTopBtn = document.getElementById('btn-expand-top');
+const collapsedRunnerHost = document.getElementById('collapsed-runner-host');
 const stepBarEl = document.getElementById('step-bar');
 const runnerSelectorEl = document.getElementById('runner-selector');
 
@@ -58,12 +60,38 @@ function showToast(message) {
   }, 2600);
 }
 
+function positionFloatingRunnerSelector() {
+  if (!runnerSelectorEl || runnerSelectorEl.classList.contains('hidden')) return;
+  if (runnerSelectorEl.parentElement === collapsedRunnerHost) {
+    runnerSelectorEl.style.top = '';
+    return;
+  }
+  const hudRect = hudTop.getBoundingClientRect();
+  const topOffset = Math.max(116, Math.round(hudRect.bottom + 8));
+  runnerSelectorEl.style.top = `${topOffset}px`;
+}
+
 function syncTopCollapseState() {
   const isLibraryOpen = libraryScreen && !libraryScreen.classList.contains('hidden');
-  document.body.classList.toggle('top-collapsed', isTopPanelCollapsed && !isLibraryOpen);
-  if (expandTopBtn) {
-    expandTopBtn.classList.toggle('hidden', !(isTopPanelCollapsed && !isLibraryOpen));
+  const shouldCollapse = isTopPanelCollapsed && !isLibraryOpen;
+  const showRunner = state.currentStep === 'cut' && currentKit.hasPrep && !isLibraryOpen;
+
+  document.body.classList.toggle('top-collapsed', shouldCollapse);
+
+  if (shouldCollapse) {
+    collapsedTopBar.classList.remove('hidden');
+    if (showRunner && runnerSelectorEl.parentElement !== collapsedRunnerHost) {
+      collapsedRunnerHost.appendChild(runnerSelectorEl);
+    }
+  } else {
+    collapsedTopBar.classList.add('hidden');
+    if (runnerSelectorEl.parentElement !== document.body) {
+      document.body.insertBefore(runnerSelectorEl, inspectPanel);
+    }
   }
+
+  runnerSelectorEl.classList.toggle('hidden', !showRunner);
+  positionFloatingRunnerSelector();
 }
 
 function setTopPanelCollapsed(collapsed) {
@@ -73,6 +101,14 @@ function setTopPanelCollapsed(collapsed) {
 
 collapseTopBtn.addEventListener('click', () => setTopPanelCollapsed(true));
 expandTopBtn.addEventListener('click', () => setTopPanelCollapsed(false));
+
+if (typeof ResizeObserver !== 'undefined') {
+  const hudObserver = new ResizeObserver(() => {
+    positionFloatingRunnerSelector();
+  });
+  hudObserver.observe(hudTop);
+}
+window.addEventListener('resize', positionFloatingRunnerSelector);
 
 const studio = createStudio(container);
 
@@ -138,10 +174,12 @@ function renderRunnerSelector() {
     btn.addEventListener('click', () => {
       runnerManager.selectRunner(idx);
       renderRunnerSelector();
+      syncTopCollapseState();
       showToast(`Cartela ${runner.label} aberta: ${runner.title || ''}`);
     });
     runnerSelectorEl.appendChild(btn);
   });
+  positionFloatingRunnerSelector();
 }
 
 function renderContextPanel() {
@@ -527,7 +565,7 @@ function openLibrary() {
   isTopPanelCollapsed = false;
   libraryScreen.classList.remove('hidden');
   hudTop.classList.add('hidden');
-  expandTopBtn.classList.add('hidden');
+  collapsedTopBar.classList.add('hidden');
   runnerSelectorEl.classList.add('hidden');
   trayPanel.classList.add('hidden');
   paintPanel.classList.add('hidden');
