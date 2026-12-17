@@ -53,8 +53,8 @@
       <h2>Pintura</h2>
       <div class="paint-header-controls">
         <div class="paint-mode-switch">
-          <button id="btn-mode-brush" class="mini-mode-btn active" type="button">Pincel</button>
-          <button id="btn-mode-airbrush" class="mini-mode-btn" type="button">Aerógrafo</button>
+          <button id="btn-mode-brush" class="mini-mode-btn active" type="button" title="Pinta partezinhas e detalhes">Pincel</button>
+          <button id="btn-mode-airbrush" class="mini-mode-btn" type="button" title="Pinta a peça inteira">Aerógrafo</button>
         </div>
         <button
           id="btn-toggle-paint"
@@ -172,7 +172,6 @@
 
       function syncTrayVisibilityForStep(isInPaintStep) {
         if (!trayPanel) return;
-        // Bandeja aparece apenas em 1. Corte e 2. Montagem; oculta totalmente em 3. Pintura
         trayPanel.classList.toggle('hidden', isInPaintStep);
         trayPanel.hidden = isInPaintStep;
         trayPanel.style.display = isInPaintStep ? 'none' : '';
@@ -233,16 +232,7 @@
         });
       }
 
-      if (window.MutationObserver) {
-        const observer = new MutationObserver(syncStepAndAssembleState);
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: ['class']
-        });
-      }
+      window.__mechaSyncUi = syncStepAndAssembleState;
 
       if (window.innerWidth <= 768) {
         setTrayCollapsed(true);
