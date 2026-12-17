@@ -20,29 +20,31 @@
 
   <!-- Barra Superior -->
   <header class="hud-top">
-    <div class="brand">
-      <span class="badge">RX-01</span>
-      <h1>Mecha Kit Studio</h1>
+    <div class="top-row">
+      <div class="brand">
+        <span class="badge">RX-01</span>
+        <h1>Mecha Kit Studio</h1>
+      </div>
+
+      <div class="actions">
+        <div class="progress-pill">
+          Cort.: <strong id="cut-count">0</strong>/<span id="total-count">3</span>
+        </div>
+        <div class="progress-pill">
+          Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">3</span>
+        </div>
+        <button id="btn-reset-camera" class="action-btn" type="button" title="Centralizar câmera">
+          ↺ Câmera
+        </button>
+      </div>
     </div>
 
     <nav class="step-bar" aria-label="Etapas da montagem">
-      <button class="step-btn active" data-step="cut">1. Corte</button>
-      <button class="step-btn" data-step="assemble">2. Montagem</button>
-      <button class="step-btn" data-step="paint" disabled title="Disponível no Passo 3">3. Pintura</button>
-      <button class="step-btn" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
+      <button class="step-btn active" type="button" data-step="cut">1. Corte</button>
+      <button class="step-btn" type="button" data-step="assemble">2. Montagem</button>
+      <button class="step-btn" type="button" data-step="paint" disabled title="Disponível no Passo 3">3. Pintura</button>
+      <button class="step-btn" type="button" data-step="pose" disabled title="Disponível no Passo 4">4. Inspeção</button>
     </nav>
-
-    <div class="actions">
-      <div class="progress-pill">
-        Cort.: <strong id="cut-count">0</strong>/<span id="total-count">3</span>
-      </div>
-      <div class="progress-pill">
-        Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">3</span>
-      </div>
-      <button id="btn-reset-camera" class="action-btn" title="Centralizar câmera">
-        ↺ Câmera
-      </button>
-    </div>
   </header>
 
   <!-- Bandeja de Peças -->
@@ -63,6 +65,15 @@
         −
       </button>
     </div>
+
+    <button
+      id="btn-go-assemble"
+      class="go-assemble-btn hidden"
+      type="button"
+    >
+      ⚙ Ir para Montagem
+    </button>
+
     <div id="tray-body" class="tray-body">
       <ul id="parts-tray" class="parts-list">
         <li class="empty-msg">Clique nos pinos laranja para cortar com o alicate.</li>
@@ -89,25 +100,78 @@
       const trayPanel = document.getElementById('tray-panel');
       const toggleBtn = document.getElementById('btn-toggle-tray');
       const trayBody = document.getElementById('tray-body');
+      const cutCountEl = document.getElementById('cut-count');
+      const assembledCountEl = document.getElementById('assembled-count');
+      const goAssembleBtn = document.getElementById('btn-go-assemble');
+      const assembleStepBtn = document.querySelector('.step-btn[data-step="assemble"]');
+      const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
 
-      if (!trayPanel || !toggleBtn || !trayBody) return;
+      function syncAssembleAvailability() {
+        const cutCount = Number(cutCountEl ? cutCountEl.textContent : 0);
+        const assembledCount = Number(assembledCountEl ? assembledCountEl.textContent : 0);
+        const hasUnassembledCutParts = cutCount > assembledCount;
+        const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
 
-      function setTrayCollapsed(collapsed) {
-        trayPanel.classList.toggle('collapsed', collapsed);
-        trayBody.hidden = collapsed;
-        toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-        toggleBtn.textContent = collapsed ? '+' : '−';
+        if (assembleStepBtn) {
+          assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep);
+        }
+
+        if (goAssembleBtn) {
+          goAssembleBtn.classList.toggle('hidden', !(hasUnassembledCutParts && !isInAssembleStep));
+        }
       }
 
-      if (window.innerWidth <= 768) {
-        setTrayCollapsed(true);
+      if (goAssembleBtn && assembleStepBtn) {
+        goAssembleBtn.addEventListener('click', function () {
+          assembleStepBtn.click();
+          syncAssembleAvailability();
+        });
       }
 
-      toggleBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        const isCollapsed = trayPanel.classList.contains('collapsed');
-        setTrayCollapsed(!isCollapsed);
-      });
+      if (cutStepBtn) {
+        cutStepBtn.addEventListener('click', function () {
+          setTimeout(syncAssembleAvailability, 0);
+        });
+      }
+
+      if (assembleStepBtn) {
+        assembleStepBtn.addEventListener('click', function () {
+          setTimeout(syncAssembleAvailability, 0);
+        });
+      }
+
+      const observerTarget = document.body;
+      if (observerTarget && window.MutationObserver) {
+        const observer = new MutationObserver(syncAssembleAvailability);
+        observer.observe(observerTarget, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['class']
+        });
+      }
+
+      if (trayPanel && toggleBtn && trayBody) {
+        function setTrayCollapsed(collapsed) {
+          trayPanel.classList.toggle('collapsed', collapsed);
+          trayBody.hidden = collapsed;
+          toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+          toggleBtn.textContent = collapsed ? '+' : '−';
+        }
+
+        if (window.innerWidth <= 768) {
+          setTrayCollapsed(true);
+        }
+
+        toggleBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const isCollapsed = trayPanel.classList.contains('collapsed');
+          setTrayCollapsed(!isCollapsed);
+        });
+      }
+
+      syncAssembleAvailability();
     })();
   </script>
   <script type="module" src="js/main.js"></script>
