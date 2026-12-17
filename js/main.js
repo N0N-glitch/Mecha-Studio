@@ -55,8 +55,8 @@ totalAssembledCountEl.textContent = String(allParts.length);
 
 function frameModelForMobile() {
   const isMobile = window.innerWidth <= 768;
-  studio.controls.target.set(0, isMobile ? 1.15 : 1.05, 0);
-  studio.camera.position.set(0, isMobile ? 2.1 : 1.9, isMobile ? 6.8 : 5.8);
+  studio.controls.target.set(0, isMobile ? 1.65 : 1.55, 0);
+  studio.camera.position.set(0, isMobile ? 2.2 : 2.0, isMobile ? 7.2 : 6.0);
   studio.controls.update();
 }
 
