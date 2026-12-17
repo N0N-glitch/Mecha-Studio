@@ -15,7 +15,6 @@ class SoundFX {
     }
   }
 
-  // Som seco de alicate cortando plástico
   playSnip() {
     this.init();
     if (!this.ctx) return;
@@ -46,7 +45,6 @@ class SoundFX {
     noise.start(now);
   }
 
-  // Som suave quando a peça inteira se solta da cartela
   playDetach() {
     this.init();
     if (!this.ctx) return;
@@ -98,19 +96,38 @@ function createRunnerLabelMesh(text, colorHex) {
 
 function createPartMesh(partData) {
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: partData.color,
-    roughness: partData.roughness,
-    metalness: partData.metalness
-  });
 
-  if (partData.geometryType === 'chestPlate') {
+  if (partData.geometryType === 'innerFrame') {
+    const mat = new THREE.MeshStandardMaterial({
+      color: partData.color,
+      roughness: partData.roughness,
+      metalness: partData.metalness
+    });
+    const core = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.24, 1.15), mat);
+    core.castShadow = true;
+    core.receiveShadow = true;
+    group.add(core);
+
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#ef4444',
+      roughness: 0.35,
+      metalness: 0.12
+    });
+    const coreCap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.52), accentMat);
+    coreCap.position.set(0, 0.16, 0);
+    coreCap.castShadow = true;
+    group.add(coreCap);
+  } else if (partData.geometryType === 'chestPlate') {
+    const mat = new THREE.MeshStandardMaterial({
+      color: partData.color,
+      roughness: partData.roughness,
+      metalness: partData.metalness
+    });
     const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.3), mat);
     main.castShadow = true;
     main.receiveShadow = true;
     group.add(main);
 
-    // Detalhe frontal em relevo (escotilha do cockpit)
     const accentMat = new THREE.MeshStandardMaterial({
       color: '#e2e8f0',
       roughness: 0.35,
@@ -121,7 +138,6 @@ function createPartMesh(partData) {
     hatch.castShadow = true;
     group.add(hatch);
 
-    // Aberturas laterais
     const ventMat = new THREE.MeshStandardMaterial({
       color: '#facc15',
       roughness: 0.4,
@@ -136,7 +152,11 @@ function createPartMesh(partData) {
     ventR.position.x = 0.48;
     group.add(ventR);
   } else {
-    // Viseira / crista da cabeça
+    const mat = new THREE.MeshStandardMaterial({
+      color: partData.color,
+      roughness: partData.roughness,
+      metalness: partData.metalness
+    });
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), mat);
     base.castShadow = true;
     base.receiveShadow = true;
@@ -181,7 +201,6 @@ export class RunnerManager {
   }
 
   loadKit(kitData) {
-    // Limpa cartela anterior se houver
     this.runnerGroup.clear();
     this.gateMeshes = [];
     this.partMeshes.clear();
@@ -201,7 +220,6 @@ export class RunnerManager {
     const hw = w / 2;
     const hd = d / 2;
 
-    // 4 barras da moldura externa
     const topBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, w, 12), frameMat);
     topBar.rotation.z = Math.PI / 2;
     topBar.position.set(0, 0.1, -hd);
@@ -218,18 +236,27 @@ export class RunnerManager {
     const rightBar = leftBar.clone();
     rightBar.position.x = hw;
 
-    // Haste divisória central
-    const centerBar = leftBar.clone();
-    centerBar.position.x = 0;
+    // Hastes divisórias posicionadas fora do centro das peças
+    const leftDivBar = leftBar.clone();
+    leftDivBar.position.x = -1.05;
 
-    // Plaquinha identificadora "A"
+    const rightDivBar = leftBar.clone();
+    rightDivBar.position.x = 1.05;
+
     const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
     labelMesh.position.set(-hw + 0.35, 0.18, -hd - 0.32);
     labelMesh.castShadow = true;
 
-    this.runnerGroup.add(topBar, bottomBar, leftBar, rightBar, centerBar, labelMesh);
+    this.runnerGroup.add(
+      topBar,
+      bottomBar,
+      leftBar,
+      rightBar,
+      leftDivBar,
+      rightDivBar,
+      labelMesh
+    );
 
-    // Peças e pinos de corte (gates)
     runner.parts.forEach((part) => {
       const partMesh = createPartMesh(part);
       partMesh.position.set(part.position.x, part.position.y, part.position.z);
@@ -245,29 +272,46 @@ export class RunnerManager {
         const dir = new THREE.Vector3().subVectors(end, start);
         const length = dir.length();
 
-        const gateGeo = new THREE.CylinderGeometry(0.055, 0.055, length, 10);
+        const gateGeo = new THREE.CylinderGeometry(0.065, 0.065, length, 12);
         const gateMat = new THREE.MeshStandardMaterial({
-          color: '#f97316', // Laranja bem visível para indicar ponto de corte
-          emissive: '#9a3412',
-          emissiveIntensity: 0.25,
-          roughness: 0.35
+          color: '#f97316',
+          emissive: '#ea580c',
+          emissiveIntensity: 0.35,
+          roughness: 0.32
         });
 
         const gateMesh = new THREE.Mesh(gateGeo, gateMat);
         gateMesh.position.copy(start).addScaledVector(dir, 0.5);
+        gateMesh.position.y = Math.max(gateMesh.position.y, 0.22);
         gateMesh.quaternion.setFromUnitVectors(
           new THREE.Vector3(0, 1, 0),
           dir.clone().normalize()
         );
         gateMesh.castShadow = true;
+
+        // Hit-box invisível maior para facilitar toque no celular e clique preciso
+        const hitGeo = new THREE.CylinderGeometry(0.18, 0.18, Math.max(length, 0.35), 10);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.copy(gateMesh.position);
+        hitMesh.quaternion.copy(gateMesh.quaternion);
+        hitMesh.userData = {
+          gateId: gate.id,
+          partId: part.id,
+          partData: part,
+          visualMesh: gateMesh
+        };
+
         gateMesh.userData = {
           gateId: gate.id,
           partId: part.id,
-          partData: part
+          partData: part,
+          visualMesh: gateMesh
         };
 
         this.runnerGroup.add(gateMesh);
-        this.gateMeshes.push(gateMesh);
+        this.runnerGroup.add(hitMesh);
+        this.gateMeshes.push(hitMesh);
         gateIds.push(gate.id);
       });
 
@@ -287,27 +331,40 @@ export class RunnerManager {
     this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
+  resetHover() {
+    if (this.hoveredGate && this.hoveredGate.userData.visualMesh) {
+      const vis = this.hoveredGate.userData.visualMesh;
+      vis.material.color.set('#f97316');
+      vis.material.emissive.set('#ea580c');
+      vis.material.emissiveIntensity = 0.35;
+      vis.scale.set(1, 1, 1);
+    }
+    this.hoveredGate = null;
+    this.domElement.style.cursor = 'grab';
+  }
+
   handlePointerMove = (event) => {
+    if (this.state.currentStep !== 'cut') {
+      this.resetHover();
+      return;
+    }
+
     this.updatePointer(event);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.gateMeshes, false);
 
-    if (this.hoveredGate) {
-      this.hoveredGate.material.color.set('#f97316');
-      this.hoveredGate.material.emissive.set('#9a3412');
-      this.hoveredGate.material.emissiveIntensity = 0.25;
-      this.hoveredGate.scale.set(1, 1, 1);
-      this.hoveredGate = null;
-      this.domElement.style.cursor = 'grab';
-    }
+    this.resetHover();
 
     if (hits.length > 0) {
-      const mesh = hits[0].object;
-      this.hoveredGate = mesh;
-      mesh.material.color.set('#fde047');
-      mesh.material.emissive.set('#eab308');
-      mesh.material.emissiveIntensity = 0.65;
-      mesh.scale.set(1.25, 1, 1.25);
+      const hitObj = hits[0].object;
+      this.hoveredGate = hitObj;
+      const vis = hitObj.userData.visualMesh;
+      if (vis) {
+        vis.material.color.set('#fde047');
+        vis.material.emissive.set('#eab308');
+        vis.material.emissiveIntensity = 0.7;
+        vis.scale.set(1.25, 1, 1.25);
+      }
       this.domElement.style.cursor = 'crosshair';
     }
   };
@@ -318,13 +375,13 @@ export class RunnerManager {
   };
 
   handlePointerUp = (event) => {
-    if (event.button !== 0) return;
-    // Ignora se o usuário arrastou para girar a câmera
+    if (event.button !== 0 || this.state.currentStep !== 'cut') return;
+
     const dist = Math.hypot(
       event.clientX - this.pointerDownPos.x,
       event.clientY - this.pointerDownPos.y
     );
-    if (dist > 6) return;
+    if (dist > 8) return;
 
     this.updatePointer(event);
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -335,22 +392,24 @@ export class RunnerManager {
     }
   };
 
-  cutGate(gateMesh) {
-    const { gateId, partId, partData } = gateMesh.userData;
+  cutGate(hitMesh) {
+    const { gateId, partId, partData, visualMesh } = hitMesh.userData;
     if (this.state.cutGates.has(gateId)) return;
 
     this.state.cutGates.add(gateId);
     this.sfx.playSnip();
 
-    // Remove o pino cortado da cena e da lista interativa
-    this.runnerGroup.remove(gateMesh);
-    this.gateMeshes = this.gateMeshes.filter((m) => m !== gateMesh);
-    if (this.hoveredGate === gateMesh) {
+    if (visualMesh) {
+      this.runnerGroup.remove(visualMesh);
+    }
+    this.runnerGroup.remove(hitMesh);
+    this.gateMeshes = this.gateMeshes.filter((m) => m !== hitMesh);
+
+    if (this.hoveredGate === hitMesh) {
       this.hoveredGate = null;
       this.domElement.style.cursor = 'grab';
     }
 
-    // Verifica se todos os pinos da peça foram cortados
     const allGateIds = this.partToGates.get(partId) || [];
     const allCut = allGateIds.every((id) => this.state.cutGates.has(id));
 
@@ -363,8 +422,7 @@ export class RunnerManager {
         this.detachingAnims.push({
           mesh: partMesh,
           progress: 0,
-          startY: partMesh.position.y,
-          startScale: 1
+          startY: partMesh.position.y
         });
       }
 
@@ -380,7 +438,6 @@ export class RunnerManager {
       anim.progress += dt * 1.9;
       const t = Math.min(anim.progress, 1);
 
-      // Sobe girando levemente e desaparece para ir à bandeja
       anim.mesh.position.y = anim.startY + t * 1.6;
       anim.mesh.rotation.y = t * Math.PI * 0.65;
       const s = 1 - t * 0.9;
