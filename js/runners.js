@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildPartMesh } from './assembly.js';
 
 class SoundFX {
   constructor() {
@@ -94,46 +95,22 @@ function createRunnerLabelMesh(text, colorHex) {
   return new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
 }
 
-function createPartMesh(partData) {
-  const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
-    color: partData.color,
-    roughness: partData.roughness,
-    metalness: partData.metalness
-  });
+// Peça fiel ao modelo final na cartela de corte, deitada e escalonada para caber na grade
+function createRunnerPartMesh(partData) {
+  const wrapper = new THREE.Group();
+  const detailed = buildPartMesh(partData, { ghost: false });
 
-  if (partData.geometryType === 'innerFrame') {
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.95), mat);
-    core.castShadow = true;
-    core.receiveShadow = true;
-    group.add(core);
-  } else if (partData.geometryType === 'chestPlate') {
-    const main = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 0.95), mat);
-    main.castShadow = true;
-    main.receiveShadow = true;
-    group.add(main);
-  } else if (partData.geometryType === 'visorShield') {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.85), mat);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    group.add(base);
-  } else if (partData.geometryType === 'armsUnit') {
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.85), mat);
-    left.position.set(-0.55, 0, 0);
-    left.castShadow = true;
-    const right = left.clone();
-    right.position.x = 0.55;
-    group.add(left, right);
+  detailed.rotation.x = Math.PI / 2;
+  if (partData.geometryType === 'armsUnit') {
+    detailed.scale.setScalar(0.55);
+  } else if (partData.geometryType === 'legsUnit') {
+    detailed.scale.setScalar(0.5);
   } else {
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 0.95), mat);
-    left.position.set(-0.45, 0, 0);
-    left.castShadow = true;
-    const right = left.clone();
-    right.position.x = 0.45;
-    group.add(left, right);
+    detailed.scale.setScalar(0.75);
   }
 
-  return group;
+  wrapper.add(detailed);
+  return wrapper;
 }
 
 export class RunnerManager {
@@ -221,7 +198,7 @@ export class RunnerManager {
     );
 
     runner.parts.forEach((part) => {
-      const partMesh = createPartMesh(part);
+      const partMesh = createRunnerPartMesh(part);
       partMesh.position.set(part.position.x, part.position.y, part.position.z);
       partMesh.userData = { partId: part.id, partData: part };
       this.runnerGroup.add(partMesh);
@@ -417,4 +394,4 @@ export class RunnerManager {
     this.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.domElement.addEventListener('pointerup', this.handlePointerUp);
   }
-}
+}                         
