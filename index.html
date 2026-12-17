@@ -51,25 +51,39 @@
   <section id="paint-panel" class="paint-panel hidden" aria-label="Ferramentas de Pintura">
     <div class="paint-header">
       <h2>Pintura</h2>
-      <div class="paint-mode-switch">
-        <button id="btn-mode-brush" class="mini-mode-btn active" type="button">Pincel</button>
-        <button id="btn-mode-airbrush" class="mini-mode-btn" type="button">Aerógrafo</button>
+      <div class="paint-header-controls">
+        <div class="paint-mode-switch">
+          <button id="btn-mode-brush" class="mini-mode-btn active" type="button">Pincel</button>
+          <button id="btn-mode-airbrush" class="mini-mode-btn" type="button">Aerógrafo</button>
+        </div>
+        <button
+          id="btn-toggle-paint"
+          class="panel-toggle-btn"
+          type="button"
+          aria-expanded="true"
+          aria-controls="paint-body"
+          title="Minimizar ou expandir pintura"
+        >
+          −
+        </button>
       </div>
     </div>
 
-    <div class="paint-group">
-      <span class="paint-label">Acabamento</span>
-      <div id="paint-finishes" class="finish-row"></div>
-    </div>
+    <div id="paint-body" class="paint-body">
+      <div class="paint-group">
+        <span class="paint-label">Acabamento</span>
+        <div id="paint-finishes" class="finish-row"></div>
+      </div>
 
-    <div class="paint-group">
-      <span class="paint-label">Cores</span>
-      <div id="paint-swatches" class="swatch-grid"></div>
-    </div>
+      <div class="paint-group">
+        <span class="paint-label">Cores</span>
+        <div id="paint-swatches" class="swatch-grid"></div>
+      </div>
 
-    <div class="paint-actions">
-      <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
-      <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
+      <div class="paint-actions">
+        <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
+        <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
+      </div>
     </div>
   </section>
 
@@ -82,7 +96,7 @@
       </div>
       <button
         id="btn-toggle-tray"
-        class="tray-toggle-btn"
+        class="panel-toggle-btn"
         type="button"
         aria-expanded="true"
         aria-controls="tray-body"
@@ -124,52 +138,108 @@
   <script>
     (function () {
       const trayPanel = document.getElementById('tray-panel');
-      const toggleBtn = document.getElementById('btn-toggle-tray');
+      const toggleTrayBtn = document.getElementById('btn-toggle-tray');
       const trayBody = document.getElementById('tray-body');
+
+      const paintPanel = document.getElementById('paint-panel');
+      const togglePaintBtn = document.getElementById('btn-toggle-paint');
+      const paintBody = document.getElementById('paint-body');
+
       const cutCountEl = document.getElementById('cut-count');
       const assembledCountEl = document.getElementById('assembled-count');
       const goAssembleBtn = document.getElementById('btn-go-assemble');
       const assembleStepBtn = document.querySelector('.step-btn[data-step="assemble"]');
+      const paintStepBtn = document.querySelector('.step-btn[data-step="paint"]');
       const cutStepBtn = document.querySelector('.step-btn[data-step="cut"]');
 
-      function syncAssembleAvailability() {
+      let wasInPaintStep = false;
+
+      function setTrayCollapsed(collapsed) {
+        if (!trayPanel || !toggleTrayBtn || !trayBody) return;
+        trayPanel.classList.toggle('collapsed', collapsed);
+        trayBody.hidden = collapsed;
+        trayBody.style.display = collapsed ? 'none' : '';
+        toggleTrayBtn.setAttribute('aria-expanded', String(!collapsed));
+        toggleTrayBtn.textContent = collapsed ? '+' : '−';
+        syncPaintDockPosition();
+      }
+
+      function setPaintCollapsed(collapsed) {
+        if (!paintPanel || !togglePaintBtn || !paintBody) return;
+        paintPanel.classList.toggle('collapsed', collapsed);
+        paintBody.hidden = collapsed;
+        paintBody.style.display = collapsed ? 'none' : '';
+        togglePaintBtn.setAttribute('aria-expanded', String(!collapsed));
+        togglePaintBtn.textContent = collapsed ? '+' : '−';
+      }
+
+      function syncPaintDockPosition() {
+        if (!paintPanel || !trayPanel) return;
+        const isPaintActive = paintStepBtn && paintStepBtn.classList.contains('active');
+        const isTrayCollapsed = trayPanel.classList.contains('collapsed');
+        paintPanel.classList.toggle('tray-collapsed', isPaintActive && isTrayCollapsed);
+      }
+
+      function syncStepAndAssembleState() {
         const cutCount = Number(cutCountEl ? cutCountEl.textContent : 0);
         const assembledCount = Number(assembledCountEl ? assembledCountEl.textContent : 0);
         const hasUnassembledCutParts = cutCount > assembledCount;
         const isInAssembleStep = assembleStepBtn && assembleStepBtn.classList.contains('active');
+        const isInPaintStep = paintStepBtn && paintStepBtn.classList.contains('active');
+
+        if (isInPaintStep && !wasInPaintStep) {
+          setTrayCollapsed(true);
+          setPaintCollapsed(false);
+        }
+        wasInPaintStep = isInPaintStep;
 
         if (assembleStepBtn) {
           assembleStepBtn.classList.toggle('ready-pulse', hasUnassembledCutParts && !isInAssembleStep);
         }
 
         if (goAssembleBtn) {
-          goAssembleBtn.classList.toggle('hidden', !(hasUnassembledCutParts && !isInAssembleStep));
+          const showGoAssemble = hasUnassembledCutParts && !isInAssembleStep && !isInPaintStep;
+          goAssembleBtn.classList.toggle('hidden', !showGoAssemble);
         }
+
+        syncPaintDockPosition();
       }
 
       if (goAssembleBtn && assembleStepBtn) {
         goAssembleBtn.addEventListener('click', function () {
           assembleStepBtn.click();
-          syncAssembleAvailability();
+          setTimeout(syncStepAndAssembleState, 0);
         });
       }
 
-      if (cutStepBtn) {
-        cutStepBtn.addEventListener('click', function () {
-          setTimeout(syncAssembleAvailability, 0);
+      [cutStepBtn, assembleStepBtn, paintStepBtn].forEach(function (btn) {
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          setTimeout(syncStepAndAssembleState, 0);
+        });
+      });
+
+      if (toggleTrayBtn) {
+        toggleTrayBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const isCollapsed = trayPanel.classList.contains('collapsed');
+          setTrayCollapsed(!isCollapsed);
         });
       }
 
-      if (assembleStepBtn) {
-        assembleStepBtn.addEventListener('click', function () {
-          setTimeout(syncAssembleAvailability, 0);
+      if (togglePaintBtn) {
+        togglePaintBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          const isCollapsed = paintPanel.classList.contains('collapsed');
+          setPaintCollapsed(!isCollapsed);
         });
       }
 
-      const observerTarget = document.body;
-      if (observerTarget && window.MutationObserver) {
-        const observer = new MutationObserver(syncAssembleAvailability);
-        observer.observe(observerTarget, {
+      if (window.MutationObserver) {
+        const observer = new MutationObserver(syncStepAndAssembleState);
+        observer.observe(document.body, {
           childList: true,
           subtree: true,
           characterData: true,
@@ -178,26 +248,15 @@
         });
       }
 
-      if (trayPanel && toggleBtn && trayBody) {
-        function setTrayCollapsed(collapsed) {
-          trayPanel.classList.toggle('collapsed', collapsed);
-          trayBody.hidden = collapsed;
-          toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-          toggleBtn.textContent = collapsed ? '+' : '−';
-        }
+      window.addEventListener('resize', syncPaintDockPosition);
 
-        if (window.innerWidth <= 768) {
-          setTrayCollapsed(true);
-        }
-
-        toggleBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          const isCollapsed = trayPanel.classList.contains('collapsed');
-          setTrayCollapsed(!isCollapsed);
-        });
+      if (window.innerWidth <= 768) {
+        setTrayCollapsed(true);
+      } else {
+        setTrayCollapsed(false);
       }
-
-      syncAssembleAvailability();
+      setPaintCollapsed(false);
+      syncStepAndAssembleState();
     })();
   </script>
   <script type="module" src="js/main.js"></script>
