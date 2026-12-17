@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildPartMesh } from './assembly.js';
+import { buildPartMesh, buildSubAssemblyMesh } from './assembly.js';
 
 export class ShowcaseManager {
   constructor(scene, camera, domElement, state, paintingManager = null) {
@@ -66,6 +66,36 @@ export class ShowcaseManager {
   rebuildModel() {
     this.modelGroup.clear();
     if (!this.kitData) return;
+
+    if (this.kitData.hasPrep) {
+      this.state.assembledParts.forEach((subId) => {
+        const sub = (this.kitData.subAssemblies || []).find((s) => s.id === subId);
+        const socket = sub ? this.kitData.assemblyRig.sockets[sub.targetSocketId] : null;
+        if (!sub || !socket) return;
+
+        const mesh = buildSubAssemblyMesh(this.kitData, subId, { ghost: false });
+        mesh.position.set(socket.x, socket.y, socket.z);
+
+        const paintedSurface = this.paintingManager?.partSurfaces?.get(subId);
+        if (paintedSurface) {
+          mesh.traverse((child) => {
+            if (!child.isMesh || !child.material) return;
+            const match = paintedSurface.subEntries.find(
+              (e) => e.mesh.geometry === child.geometry
+            );
+            if (match && match.mesh.material?.map) {
+              child.material.dispose();
+              child.material = match.mesh.material.clone();
+              child.material.map = match.mesh.material.map;
+              child.material.needsUpdate = true;
+            }
+          });
+        }
+
+        this.modelGroup.add(mesh);
+      });
+      return;
+    }
 
     this.state.assembledParts.forEach((partId) => {
       const partData = this.kitData.runners
