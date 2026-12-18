@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Mecha Kit Studio</title>
+  <title>Mecha Studio</title>
   <link rel="stylesheet" href="css/style.css" />
 
   <script type="importmap">
@@ -18,69 +18,29 @@
 <body>
   <div id="canvas-container"></div>
 
-  <!-- Painel Superior -->
   <header class="hud-top">
-    <div class="hud-top-main">
-      <div class="brand">
-        <span class="badge">RX-01</span>
-        <div class="brand-titles">
-          <h1>Mecha Kit Studio</h1>
-          <span class="kit-subtitle">RX-01 Vanguard • Cartela A</span>
+    <div class="hud-panel">
+      <div class="hud-row-top">
+        <div class="kit-identity">
+          <span class="kit-badge">RX-01</span>
+          <div class="kit-title-wrap">
+            <h1>RX-01 Vanguard</h1>
+            <span class="kit-sub">Cartela A</span>
+          </div>
+        </div>
+
+        <div class="hud-meta">
+          <span class="counter-box">Cort.: <strong id="cut-count">0</strong> / <span id="total-count">2</span></span>
+          <button id="btn-reset-camera" type="button" class="cam-btn" title="Centralizar câmera">
+            ↺ Câmera
+          </button>
         </div>
       </div>
 
-      <nav class="step-bar" aria-label="Etapas do estúdio">
-        <button type="button" class="step-btn" data-step="montar" title="Pré-montagem (quando aplicável ao kit)">1. Montar</button>
-        <button type="button" class="step-btn active" data-step="cortar" title="Cartelas e pinos">2. Cortar</button>
-        <button type="button" class="step-btn" data-step="encaixar" title="Montagem das peças">3. Encaixar</button>
-        <button type="button" class="step-btn" data-step="pintar" title="Pintura">4. Pintar</button>
-        <button type="button" class="step-btn" data-step="inspecao" title="Inspeção">5. Inspeção</button>
-      </nav>
-
-      <div class="actions">
-        <div class="progress-pill">
-          Peças: <strong id="cut-count">0</strong>/<span id="total-count">2</span>
-        </div>
-        <button id="btn-orbit-camera" type="button" class="action-btn" title="Orbitar câmera ao redor da bancada">
-          ↻ Orbitar
-        </button>
-        <button id="btn-reset-camera" type="button" class="action-btn" title="Centralizar câmera">
-          ↺ Resetar Câmera
-        </button>
-      </div>
+      <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio"></nav>
     </div>
   </header>
 
-  <!-- Indicador de Estado da Etapa (Estrutura UI) -->
-  <section id="stage-placeholder" class="stage-placeholder hidden" aria-live="polite">
-    <span id="stage-placeholder-tag" class="stage-tag">ETAPA</span>
-    <strong id="stage-placeholder-title">Estado da Etapa</strong>
-    <p id="stage-placeholder-desc">Estrutura visual da etapa na interface.</p>
-  </section>
-
-  <!-- Bandeja de Peças -->
-  <aside id="tray-panel" class="tray-panel">
-    <div class="tray-header">
-      <h2>Bandeja de Peças</h2>
-      <span class="tray-subtitle">Peças destacadas da cartela A</span>
-    </div>
-    <ul id="parts-tray" class="parts-list">
-      <li class="empty-msg">Clique nos pinos laranja para cortar com o alicate.</li>
-    </ul>
-  </aside>
-
-  <!-- Dica de Controles (Rodapé) -->
-  <footer class="hud-bottom">
-    <div class="tool-badge">
-      <span id="tool-dot" class="dot"></span>
-      <span id="tool-label">Etapa ativa: <strong>2. Cortar</strong></span>
-    </div>
-    <div class="controls-hint">
-      Arraste/Toque para orbitar • Pinça/Scroll para zoom • Toque nos pinos para cortar
-    </div>
-  </footer>
-
-  <!-- Toast de Feedback -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/main.js"></script>
