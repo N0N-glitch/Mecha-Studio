@@ -1,137 +1,93 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Mecha Studio</title>
-  <link rel="stylesheet" href="css/style.css" />
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Mecha Studio</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
       }
-    }
-  </script>
-</head>
-<body>
-  <div id="canvas-container"></div>
-
-  <!-- Biblioteca de Kits (Tela Inicial em Prateleiras) -->
-  <section id="library-screen" class="library-screen" aria-label="Biblioteca de Kits">
-    <div class="library-card library-card--catalog">
-      <div class="library-header">
-        <span class="badge">MECHA STUDIO</span>
-        <h2>Biblioteca de Kits</h2>
-        <p>Explore as linhas do mais simples ao mais complexo. RX-01 inicia direto na montagem; MG-02 possui várias cartelas e pré-montagem por subpeças.</p>
-      </div>
-
-      <div id="kit-catalog" class="catalog-shelves"></div>
-    </div>
-  </section>
-
-  <!-- Barra Superior Completa -->
-  <header id="hud-top" class="hud-top hidden">
-    <div class="top-row">
-      <div class="brand">
-        <button id="btn-open-library" class="action-btn" type="button" title="Voltar à Biblioteca de Kits">
-          ☰ Kits
-        </button>
-        <span id="active-kit-badge" class="badge">RX-01</span>
-        <h1 id="active-kit-title">Mecha Studio</h1>
-      </div>
-
-      <div class="actions">
-        <div class="progress-pill">
-          Cort.: <strong id="cut-count">0</strong>/<span id="total-count">5</span>
+    </script>
+  </head>
+  <body>
+    <section id="library-screen" class="library-screen">
+      <header class="library-header">
+        <div>
+          <span class="library-eyebrow">CATÁLOGO DE KITS</span>
+          <h1>Mecha Studio</h1>
         </div>
-        <div class="progress-pill">
-          Mont.: <strong id="assembled-count">0</strong>/<span id="total-assembled-count">5</span>
+      </header>
+      <main id="kit-catalog" class="kit-catalog"></main>
+    </section>
+
+    <header id="hud-top" class="hud-top hidden">
+      <div class="hud-top-row">
+        <div class="kit-identity">
+          <button id="btn-open-library" type="button" class="hud-btn">☰ Kits</button>
+          <span id="active-kit-badge" class="kit-badge">RX-01</span>
+          <span id="active-kit-title" class="kit-title">RX-01 Vanguard</span>
         </div>
-        <button id="btn-reset-camera" class="action-btn" type="button" title="Centralizar câmera">
-          ↺ Câmera
-        </button>
-        <button id="btn-collapse-top" class="action-btn" type="button" title="Recolher painel superior">
-          ▲ Recolher
-        </button>
+
+        <div class="hud-counters">
+          <span class="counter-pill">Cort.: <strong id="cut-count">0</strong> / <strong id="total-count">0</strong></span>
+          <span class="counter-pill">Mont.: <strong id="assembled-count">0</strong> / <strong id="total-assembled-count">0</strong></span>
+          <button id="btn-reset-camera" type="button" class="hud-btn">↻ Câmera</button>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-collapse-top" type="button" class="hud-btn">▲ Recolher</button>
+        </div>
       </div>
+
+      <nav id="step-bar" class="step-bar" aria-label="Etapas de montagem"></nav>
+    </header>
+
+    <div id="collapsed-top-bar" class="collapsed-top-bar hidden">
+      <button id="btn-expand-top" type="button" class="hud-btn">▼ Expandir</button>
+      <div id="collapsed-runner-host" class="collapsed-runner-host"></div>
     </div>
 
-    <nav id="step-bar" class="step-bar" aria-label="Etapas da montagem"></nav>
-  </header>
+    <div id="runner-selector" class="runner-selector hidden"></div>
 
-  <!-- Barra Compacta no Modo Recolhido (Mantém Expandir + Cartelas visíveis no topo) -->
-  <div id="collapsed-top-bar" class="collapsed-top-bar hidden" aria-label="Barra recolhida e cartelas">
-    <button id="btn-expand-top" class="action-btn" type="button" title="Expandir painel superior">
-      ▼ Expandir
-    </button>
-    <div id="collapsed-runner-host" class="collapsed-runner-host"></div>
-  </div>
+    <div id="canvas-container" class="canvas-container"></div>
 
-  <!-- Seletor de Cartelas (Apenas na Etapa 1. Corte) -->
-  <section id="runner-selector" class="runner-selector hidden" aria-label="Inventário de Cartelas"></section>
+    <aside id="tray-panel" class="tray-panel hidden">
+      <h2 id="tray-title">Peças Cortadas</h2>
+      <p id="tray-subtitle" class="tray-subtitle"></p>
+      <ul id="parts-tray" class="parts-tray"></ul>
+    </aside>
 
-  <!-- Painel de Inspeção (Última Etapa) -->
-  <section id="inspect-panel" class="inspect-panel hidden" aria-label="Controles de Inspeção">
-    <div class="inspect-header">
-      <span class="inspect-pill">Modo Inspeção 3D</span>
-      <div class="inspect-actions">
-        <button id="btn-auto-turn" class="inspect-btn" type="button" title="Girar pedestal suavemente">
-          ⟳ Girar
-        </button>
-        <button id="btn-toggle-hud" class="inspect-btn" type="button" title="Ocultar ou mostrar interface">
-          ⛶ Tela Limpa
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <button id="btn-restore-hud" class="restore-hud-btn hidden" type="button" title="Mostrar interface">
-    ☰ Mostrar HUD
-  </button>
-
-  <!-- Painel de Pintura (Etapa de Pintura) -->
-  <section id="paint-panel" class="paint-panel hidden" aria-label="Ferramentas de Pintura">
-    <div class="paint-header">
+    <aside id="paint-panel" class="tool-panel hidden">
       <h2>Pintura</h2>
-      <div class="paint-mode-switch">
-        <button id="btn-mode-brush" class="mini-mode-btn active" type="button" title="Pinta detalhes">Pincel</button>
-        <button id="btn-mode-airbrush" class="mini-mode-btn" type="button" title="Pinta peça inteira">Aerógrafo</button>
+      <div class="paint-mode-row">
+        <button id="btn-mode-brush" type="button" class="mode-btn active">Pincel</button>
+        <button id="btn-mode-airbrush" type="button" class="mode-btn">Aerógrafo</button>
       </div>
-    </div>
-
-    <div class="paint-group">
-      <span class="paint-label">Acabamento</span>
-      <div id="paint-finishes" class="finish-row"></div>
-    </div>
-
-    <div class="paint-group">
-      <span class="paint-label">Cores</span>
-      <div id="paint-swatches" class="swatch-grid"></div>
-    </div>
-
-    <div class="paint-actions">
-      <button id="btn-undo-paint" class="paint-sec-btn" type="button">↶ Desfazer</button>
-      <button id="btn-reset-paint" class="paint-sec-btn" type="button">Resetar</button>
-    </div>
-  </section>
-
-  <!-- Painel Lateral Contexto da Etapa (Corte / Pré-montagem / Montagem) -->
-  <aside id="tray-panel" class="tray-panel hidden" aria-label="Painel de Peças e Montagem">
-    <div class="tray-header">
-      <div class="tray-title-group">
-        <h2 id="tray-title">Peças Cortadas</h2>
-        <span id="tray-subtitle" class="tray-subtitle">Selecione para prosseguir</span>
+      <div id="paint-finishes" class="paint-finishes"></div>
+      <div id="paint-swatches" class="paint-swatches"></div>
+      <div class="paint-actions-row">
+        <button id="btn-undo-paint" type="button" class="hud-btn">↶ Desfazer</button>
+        <button id="btn-reset-paint" type="button" class="hud-btn">⟲ Limpar</button>
       </div>
-    </div>
+    </aside>
 
-    <ul id="parts-tray" class="parts-list"></ul>
-  </aside>
+    <aside id="inspect-panel" class="tool-panel hidden">
+      <h2>Inspeção</h2>
+      <div class="inspect-actions-row">
+        <button id="btn-auto-turn" type="button" class="hud-btn">⟳ Girar</button>
+        <button id="btn-toggle-hud" type="button" class="hud-btn">⛶ HUD Limpo</button>
+      </div>
+    </aside>
 
-  <!-- Toast de Feedback -->
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <button id="btn-restore-hud" type="button" class="restore-hud-btn hidden">Mostrar HUD</button>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/main.js"></script>
-</body>
+    <script type="module" src="js/main.js"></script>
+  </body>
 </html>
