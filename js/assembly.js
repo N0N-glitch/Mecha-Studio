@@ -56,6 +56,74 @@ function createSafeCylinder(rTop, rBottom, height, radialSegments = 16) {
   );
 }
 
+export function buildPartMesh(partData) {
+  const safeData = partData && typeof partData === 'object' ? partData : {};
+  const partId = safeData.id || 'part';
+  const color = safeData.color || '#64748b';
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.42,
+    metalness: 0.35
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    roughness: 0.4,
+    metalness: 0.5
+  });
+
+  const grp = new THREE.Group();
+  grp.name = `assembled-part-${partId}`;
+  const type = safeData.partType || 'generic';
+
+  if (type === 'head') {
+    const dome = new THREE.Mesh(createSafeBox(0.44, 0.34, 0.42), mat);
+    grp.add(dome);
+    const crest = new THREE.Mesh(createSafeBox(0.1, 0.14, 0.46), accentMat);
+    crest.position.set(0, 0.2, 0.02);
+    grp.add(crest);
+    const visorMat = new THREE.MeshStandardMaterial({
+      color: '#fbbf24',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.55
+    });
+    const visor = new THREE.Mesh(createSafeBox(0.36, 0.1, 0.08), visorMat);
+    visor.position.set(0, -0.02, 0.22);
+    grp.add(visor);
+  } else if (type === 'torso') {
+    const chest = new THREE.Mesh(createSafeBox(0.7, 0.56, 0.48), mat);
+    grp.add(chest);
+    const skirtLeft = new THREE.Mesh(createSafeBox(0.32, 0.26, 0.44), mat);
+    skirtLeft.position.set(-0.2, -0.38, 0.02);
+    grp.add(skirtLeft);
+    const skirtRight = new THREE.Mesh(createSafeBox(0.32, 0.26, 0.44), mat);
+    skirtRight.position.set(0.2, -0.38, 0.02);
+    grp.add(skirtRight);
+  } else if (type === 'leg_right' || type === 'leg_left') {
+    const thigh = new THREE.Mesh(createSafeBox(0.34, 0.42, 0.36), mat);
+    thigh.position.set(0, 0.26, 0);
+    grp.add(thigh);
+    const shin = new THREE.Mesh(createSafeBox(0.42, 0.48, 0.44), mat);
+    shin.position.set(0, -0.2, 0.02);
+    grp.add(shin);
+    const foot = new THREE.Mesh(createSafeBox(0.46, 0.16, 0.6), mat);
+    foot.position.set(0, -0.5, 0.08);
+    grp.add(foot);
+  } else if (type === 'arm_right' || type === 'arm_left') {
+    const shoulder = new THREE.Mesh(createSafeBox(0.46, 0.36, 0.44), mat);
+    shoulder.position.set(0, 0.22, 0);
+    grp.add(shoulder);
+    const barrel = new THREE.Mesh(createSafeCylinder(0.11, 0.14, 0.62, 16), mat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, -0.14, 0.2);
+    grp.add(barrel);
+  } else {
+    const box = new THREE.Mesh(createSafeBox(0.45, 0.45, 0.35), mat);
+    grp.add(box);
+  }
+
+  return grp;
+}
+
 export class AssemblyManager {
   constructor(scene, camera, domElement, state, callbacks = {}) {
     this.scene = scene;
@@ -126,72 +194,6 @@ export class AssemblyManager {
     this.finalGuides.clear();
     this.mountedVisuals.clear();
     this.snapAnimations = [];
-  }
-
-  _buildPartMesh(partData) {
-    const color = (partData && partData.color) || '#64748b';
-    const mat = new THREE.MeshStandardMaterial({
-      color,
-      roughness: 0.42,
-      metalness: 0.35
-    });
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
-      roughness: 0.4,
-      metalness: 0.5
-    });
-
-    const grp = new THREE.Group();
-    grp.name = `assembled-part-${partData.id}`;
-    const type = (partData && partData.partType) || 'generic';
-
-    if (type === 'head') {
-      const dome = new THREE.Mesh(createSafeBox(0.44, 0.34, 0.42), mat);
-      grp.add(dome);
-      const crest = new THREE.Mesh(createSafeBox(0.1, 0.14, 0.46), accentMat);
-      crest.position.set(0, 0.2, 0.02);
-      grp.add(crest);
-      const visorMat = new THREE.MeshStandardMaterial({
-        color: '#fbbf24',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.55
-      });
-      const visor = new THREE.Mesh(createSafeBox(0.36, 0.1, 0.08), visorMat);
-      visor.position.set(0, -0.02, 0.22);
-      grp.add(visor);
-    } else if (type === 'torso') {
-      const chest = new THREE.Mesh(createSafeBox(0.7, 0.56, 0.48), mat);
-      grp.add(chest);
-      const skirtLeft = new THREE.Mesh(createSafeBox(0.32, 0.26, 0.44), mat);
-      skirtLeft.position.set(-0.2, -0.38, 0.02);
-      grp.add(skirtLeft);
-      const skirtRight = new THREE.Mesh(createSafeBox(0.32, 0.26, 0.44), mat);
-      skirtRight.position.set(0.2, -0.38, 0.02);
-      grp.add(skirtRight);
-    } else if (type === 'leg_right' || type === 'leg_left') {
-      const thigh = new THREE.Mesh(createSafeBox(0.34, 0.42, 0.36), mat);
-      thigh.position.set(0, 0.26, 0);
-      grp.add(thigh);
-      const shin = new THREE.Mesh(createSafeBox(0.42, 0.48, 0.44), mat);
-      shin.position.set(0, -0.2, 0.02);
-      grp.add(shin);
-      const foot = new THREE.Mesh(createSafeBox(0.46, 0.16, 0.6), mat);
-      foot.position.set(0, -0.5, 0.08);
-      grp.add(foot);
-    } else if (type === 'arm_right' || type === 'arm_left') {
-      const shoulder = new THREE.Mesh(createSafeBox(0.46, 0.36, 0.44), mat);
-      shoulder.position.set(0, 0.22, 0);
-      grp.add(shoulder);
-      const barrel = new THREE.Mesh(createSafeCylinder(0.11, 0.14, 0.62, 16), mat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, -0.14, 0.2);
-      grp.add(barrel);
-    } else {
-      const box = new THREE.Mesh(createSafeBox(0.45, 0.45, 0.35), mat);
-      grp.add(box);
-    }
-
-    return grp;
   }
 
   _createGuideMarker(name, pos, colorHex = '#38bdf8') {
@@ -395,7 +397,7 @@ export class AssemblyManager {
           subOrigin[2] + partData.localOffset[2]
         ];
 
-    const mesh = this._buildPartMesh(partData);
+    const mesh = buildPartMesh(partData);
     applySafePosition(mesh, [targetCoords[0], targetCoords[1] + 0.35, targetCoords[2] + 0.35]);
     this.finalGroup.add(mesh);
     this.mountedVisuals.set(partId, mesh);
@@ -448,7 +450,7 @@ export class AssemblyManager {
       (sub.partIds || []).forEach((pid) => {
         const pData = this.partMap.get(pid);
         if (!pData) return;
-        const pMesh = this._buildPartMesh(pData);
+        const pMesh = buildPartMesh(pData);
         applySafePosition(pMesh, pData.localOffset, [0, 0, 0]);
         subGroup.add(pMesh);
       });
@@ -480,7 +482,7 @@ export class AssemblyManager {
     this.state.selectedPartId = null;
 
     const targetPos = toVec3(partData.targetPos, [0, 1.5, 0]);
-    const mesh = this._buildPartMesh(partData);
+    const mesh = buildPartMesh(partData);
     applySafePosition(mesh, [targetPos[0], targetPos[1] + 0.3, targetPos[2] + 0.35]);
     this.finalGroup.add(mesh);
     this.mountedVisuals.set(partId, mesh);
