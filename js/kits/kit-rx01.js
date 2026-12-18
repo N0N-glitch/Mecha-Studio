@@ -1,6 +1,7 @@
 export const KIT_RX01 = {
   id: 'rx-01',
   name: 'RX-01 Vanguard',
+  hasPrep: false,
   runners: [
     {
       id: 'runner-a',
