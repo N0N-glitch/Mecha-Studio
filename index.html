@@ -41,12 +41,13 @@
       <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio">
         <button type="button" class="step-btn active" data-step="cut">1. Corte</button>
         <button type="button" class="step-btn" data-step="assemble">2. Montagem</button>
-        <button type="button" class="step-btn" data-step="paint" disabled title="Fora do escopo por enquanto">3. Pintura</button>
-        <button type="button" class="step-btn" data-step="inspect" disabled title="Fora do escopo por enquanto">4. Inspeção</button>
+        <button type="button" class="step-btn" data-step="paint">3. Pintura</button>
+        <button type="button" class="step-btn" data-step="inspect" disabled title="Em breve">4. Inspeção</button>
       </nav>
     </div>
   </header>
 
+  <!-- Painel Inferior de Corte / Montagem -->
   <section id="bottom-tray-panel" class="bottom-tray collapsed" aria-label="Painel inferior de peças">
     <div class="bottom-tray-header">
       <h2 id="bottom-tray-title">Peças Cortadas</h2>
@@ -58,6 +59,52 @@
       <p id="bottom-tray-empty" class="tray-empty">Nenhuma peça cortada ainda.</p>
       <ul id="bottom-tray-list" class="tray-list"></ul>
     </div>
+  </section>
+
+  <!-- Painel Inferior de Pintura (Etapa 3) -->
+  <section id="paint-panel" class="paint-panel hidden" aria-label="Painel de pintura">
+    <!-- Popover de configuração do Pincel (press-and-hold) -->
+    <div id="brush-popover" class="brush-popover hidden" role="dialog" aria-label="Configurações do pincel">
+      <div class="popover-title">Ponta do Pincel</div>
+      <div class="brush-shapes">
+        <button type="button" class="shape-btn active" data-shape="circle" title="Círculo">● Círculo</button>
+        <button type="button" class="shape-btn" data-shape="square" title="Quadrado">■ Quadrado</button>
+        <button type="button" class="shape-btn" data-shape="triangle" title="Triângulo">▲ Triângulo</button>
+      </div>
+      <div class="brush-slider-row">
+        <label for="brush-size-slider">Tamanho: <strong id="brush-size-value">18</strong>px</label>
+        <input id="brush-size-slider" type="range" min="4" max="48" value="18" />
+      </div>
+      <div class="brush-preview-box">
+        <div id="brush-preview" class="brush-preview shape-circle"></div>
+      </div>
+    </div>
+
+    <div class="paint-top-row">
+      <div id="paint-tool-toggle" class="paint-tool-toggle" data-active="brush" role="tablist" aria-label="Ferramenta de pintura">
+        <div class="paint-tool-slider" aria-hidden="true"></div>
+        <button id="btn-tool-brush" type="button" class="paint-tool-btn active" data-tool="brush" role="tab" aria-selected="true" title="Segure para configurar ponta e tamanho">
+          Pincel
+        </button>
+        <button id="btn-tool-airbrush" type="button" class="paint-tool-btn" data-tool="airbrush" role="tab" aria-selected="false">
+          Aerógrafo
+        </button>
+      </div>
+
+      <div class="paint-history-actions">
+        <button id="btn-paint-undo" type="button" class="history-btn" title="Desfazer" disabled>←</button>
+        <button id="btn-paint-redo" type="button" class="history-btn" title="Refazer" disabled>→</button>
+      </div>
+    </div>
+
+    <div id="paint-finish-bar" class="paint-finish-bar" role="tablist" aria-label="Acabamento">
+      <button type="button" class="finish-btn active" data-finish="standard">Padrão</button>
+      <button type="button" class="finish-btn" data-finish="matte">Fosco</button>
+      <button type="button" class="finish-btn" data-finish="glossy">Brilhante</button>
+      <button type="button" class="finish-btn" data-finish="metallic">Metálico</button>
+    </div>
+
+    <div id="paint-palette-grid" class="paint-palette-grid" aria-label="Paleta de cores"></div>
   </section>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
