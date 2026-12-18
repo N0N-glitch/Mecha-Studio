@@ -12,9 +12,11 @@ function createCuttingMatTexture() {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
 
+  // Fundo verde clássico de tapete de corte (self-healing mat)
   ctx.fillStyle = '#1b5e4c';
   ctx.fillRect(0, 0, width, height);
 
+  // Leve ruído/textura fosca
   ctx.fillStyle = 'rgba(255, 255, 255, 0.015)';
   for (let i = 0; i < 4000; i++) {
     const x = Math.random() * width;
@@ -30,6 +32,7 @@ function createCuttingMatTexture() {
   const stepX = gridW / cols;
   const stepY = gridH / rows;
 
+  // Sub-grade fina (5mm visual)
   ctx.strokeStyle = 'rgba(220, 252, 231, 0.18)';
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -45,6 +48,7 @@ function createCuttingMatTexture() {
   }
   ctx.stroke();
 
+  // Grade principal (1cm visual)
   ctx.strokeStyle = 'rgba(236, 253, 245, 0.55)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -60,6 +64,7 @@ function createCuttingMatTexture() {
   }
   ctx.stroke();
 
+  // Linhas reforçadas a cada 5 unidades
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -75,10 +80,12 @@ function createCuttingMatTexture() {
   }
   ctx.stroke();
 
+  // Borda externa dupla
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.lineWidth = 5;
   ctx.strokeRect(margin - 8, margin - 8, gridW + 16, gridH + 16);
 
+  // Números da régua (topo e base)
   ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
   ctx.font = 'bold 24px monospace';
   ctx.textAlign = 'center';
@@ -92,12 +99,14 @@ function createCuttingMatTexture() {
     }
   }
 
+  // Números verticais (esquerda e direita)
   for (let j = 0; j <= rows; j += 2) {
     const y = margin + j * stepY;
     ctx.fillText(String(rows - j), margin - 42, y);
     ctx.fillText(String(rows - j), margin + gridW + 42, y);
   }
 
+  // Marca d'água de estúdio
   ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'left';
@@ -107,41 +116,6 @@ function createCuttingMatTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
-}
-
-function createStudioEnvMap(renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color('#1e293b');
-
-  // Softbox superior e lateral para reflexos metálicos e brilhantes
-  const topPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 10),
-    new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })
-  );
-  topPanel.position.set(0, 8, 2);
-  topPanel.rotation.x = Math.PI / 2;
-  envScene.add(topPanel);
-
-  const sidePanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 8),
-    new THREE.MeshBasicMaterial({ color: '#bae6fd', side: THREE.DoubleSide })
-  );
-  sidePanel.position.set(8, 3, 4);
-  sidePanel.lookAt(0, 1, 0);
-  envScene.add(sidePanel);
-
-  const warmPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 6),
-    new THREE.MeshBasicMaterial({ color: '#fde68a', side: THREE.DoubleSide })
-  );
-  warmPanel.position.set(-7, 4, -5);
-  warmPanel.lookAt(0, 1, 0);
-  envScene.add(warmPanel);
-
-  const rt = pmrem.fromScene(envScene, 0.04);
-  pmrem.dispose();
-  return rt.texture;
 }
 
 export function createStudio(container) {
@@ -163,33 +137,31 @@ export function createStudio(container) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.05;
   container.appendChild(renderer.domElement);
-
-  scene.environment = createStudioEnvMap(renderer);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(DEFAULT_TARGET);
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
   controls.minDistance = 2.6;
-  controls.maxDistance = 15;
-  controls.maxPolarAngle = Math.PI / 2 - 0.06;
+  controls.maxDistance = 14;
+  controls.maxPolarAngle = Math.PI / 2 - 0.06; // Impede atravessar a mesa
   controls.update();
 
-  // Iluminação de estúdio refinada (principal + preenchimento + contorno/rim)
-  const hemiLight = new THREE.HemisphereLight('#f8fafc', '#64748b', 0.85);
+  // Iluminação de estúdio (3 pontos suave + hemisférica)
+  const hemiLight = new THREE.HemisphereLight('#ffffff', '#94a3b8', 0.85);
   hemiLight.position.set(0, 12, 0);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight('#fff7ed', 1.45);
+  const keyLight = new THREE.DirectionalLight('#fff8f0', 1.35);
   keyLight.position.set(6, 11, 7);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = 2048;
   keyLight.shadow.mapSize.height = 2048;
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 25;
-  const d = 7.5;
+  const d = 7;
   keyLight.shadow.camera.left = -d;
   keyLight.shadow.camera.right = d;
   keyLight.shadow.camera.top = d;
@@ -197,14 +169,11 @@ export function createStudio(container) {
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight('#bae6fd', 0.62);
-  fillLight.position.set(-7, 5.5, 4);
+  const fillLight = new THREE.DirectionalLight('#dbeafe', 0.55);
+  fillLight.position.set(-7, 6, -4);
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight('#e0e7ff', 0.72);
-  rimLight.position.set(-4, 7, -8);
-  scene.add(rimLight);
-
+  // Tampo da bancada (madeira clara fosca / laminado de estúdio)
   const deskGeo = new THREE.BoxGeometry(20, 0.4, 14);
   const deskMat = new THREE.MeshStandardMaterial({
     color: '#cbd5e1',
@@ -216,8 +185,9 @@ export function createStudio(container) {
   desk.receiveShadow = true;
   scene.add(desk);
 
+  // Tapete de corte verde quadriculado (A3)
   const matTexture = createCuttingMatTexture();
-  const matGeo = new THREE.BoxGeometry(8.8, 0.04, 5.9);
+  const matGeo = new THREE.BoxGeometry(8.6, 0.04, 5.7);
   const matEdge = new THREE.MeshStandardMaterial({ color: '#14493b', roughness: 0.88 });
   const matTop = new THREE.MeshStandardMaterial({
     map: matTexture,
@@ -231,6 +201,7 @@ export function createStudio(container) {
   cuttingMat.receiveShadow = true;
   scene.add(cuttingMat);
 
+  // Animação suave de reset de câmera
   let isResetting = false;
   function resetCamera() {
     isResetting = true;
