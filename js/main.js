@@ -10,7 +10,10 @@ import { KIT_RX01 } from './kits/kit-rx01.js';
 const libraryViewEl = document.getElementById('kit-library-view');
 const libraryRowsEl = document.getElementById('library-rows');
 const workbenchHudEl = document.getElementById('workbench-hud');
+const hudPanelEl = document.getElementById('hud-panel');
 const btnBackLibrary = document.getElementById('btn-back-library');
+const btnToggleHud = document.getElementById('btn-toggle-hud');
+const runnerSelectorBarEl = document.getElementById('runner-selector-bar');
 
 const hudKitBadgeEl = document.getElementById('hud-kit-badge');
 const hudKitTitleEl = document.getElementById('hud-kit-title');
@@ -146,7 +149,7 @@ function createPartGeometryGroup(partData, options = {}) {
     ? partData.subparts
     : [partData.name || 'Subparte'];
 
-  const subName = (idx, fallback) => isGuide ? partData.name : (subparts[idx] || fallback);
+  const subName = (idx, fallback) => (isGuide ? partData.name : subparts[idx] || fallback);
 
   const addMesh = (geom, pos, rot, name, customMat) => {
     const m = new THREE.Mesh(geom, customMat || material);
@@ -163,103 +166,116 @@ function createPartGeometryGroup(partData, options = {}) {
   const accentMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.1 });
+  const darkMat = isGuide
+    ? material
+    : new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.42, metalness: 0.18 });
   const detailMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({ color: partData.color || '#38bdf8', roughness: 0.32, metalness: 0.18 });
 
   switch (partData.geometryType) {
-    case 'foot': {
-      addMesh(new THREE.BoxGeometry(0.36, 0.12, 0.62), [0, 0, 0], null, subName(0, 'Solado'));
-      addMesh(new THREE.BoxGeometry(0.3, 0.14, 0.36), [0, 0.11, 0.1], null, subName(1, 'Peito do Pé'), accentMat);
+    case 'footLeft':
+    case 'footRight': {
+      const side = partData.geometryType === 'footLeft' ? -1 : 1;
+      addMesh(new THREE.BoxGeometry(0.36, 0.1, 0.64), [0, 0, 0], null, subName(0, 'Solado'), darkMat);
+      addMesh(new THREE.BoxGeometry(0.32, 0.14, 0.38), [0, 0.11, 0.12], [-0.08, 0, 0], subName(1, 'Peito do Pé'));
+      addMesh(new THREE.BoxGeometry(0.1, 0.12, 0.22), [side * 0.11, 0.14, -0.14], null, `${partData.name} Calcanhar`, accentMat);
       break;
     }
-    case 'shin': {
-      addMesh(new THREE.BoxGeometry(0.34, 0.56, 0.38), [0, 0, 0], null, subName(0, 'Canela'));
-      addMesh(new THREE.BoxGeometry(0.26, 0.16, 0.22), [0, 0.26, 0.18], null, subName(1, 'Joelho'), detailMat);
-      addMesh(new THREE.BoxGeometry(0.28, 0.42, 0.16), [0, -0.02, -0.18], null, subName(2, 'Panturrilha'));
+    case 'shinLeft':
+    case 'shinRight': {
+      addMesh(new THREE.BoxGeometry(0.32, 0.56, 0.34), [0, 0, 0], null, subName(0, 'Canela'));
+      addMesh(new THREE.BoxGeometry(0.24, 0.18, 0.16), [0, 0.24, 0.19], [-0.12, 0, 0], subName(1, 'Joelho'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.26, 0.44, 0.14), [0, -0.02, -0.19], [0.06, 0, 0], subName(2, 'Panturrilha'), accentMat);
       break;
     }
-    case 'thigh': {
-      addMesh(new THREE.BoxGeometry(0.32, 0.42, 0.34), [0, 0, 0], null, subName(0, 'Coxa'));
-      addMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 12), [0, 0.16, 0], [0, 0, Math.PI / 2], subName(1, 'Articulação'), accentMat);
+    case 'thighLeft':
+    case 'thighRight': {
+      addMesh(new THREE.CylinderGeometry(0.15, 0.14, 0.42, 14), [0, 0, 0], null, subName(0, 'Coxa'));
+      addMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.36, 14), [0, 0.17, 0], [0, 0, Math.PI / 2], subName(1, 'Articulação'), darkMat);
       break;
     }
     case 'waist': {
-      addMesh(new THREE.BoxGeometry(0.68, 0.24, 0.42), [0, 0, 0], null, subName(0, 'Bloco de Quadris'));
-      addMesh(new THREE.BoxGeometry(0.24, 0.18, 0.46), [0, 0.04, 0.02], null, subName(1, 'Cinto Central'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.66, 0.2, 0.4), [0, 0, 0], null, subName(0, 'Bloco de Quadris'));
+      addMesh(new THREE.BoxGeometry(0.22, 0.22, 0.45), [0, 0.02, 0.03], null, subName(1, 'Cinto Central'), accentMat);
       break;
     }
     case 'torsoMain': {
-      addMesh(new THREE.BoxGeometry(0.84, 0.54, 0.52), [0, 0, 0], null, subName(0, 'Núcleo do Tronco'));
-      addMesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), [0, 0.3, 0.05], null, subName(1, 'Gola Frontal'), accentMat);
-      addMesh(new THREE.BoxGeometry(0.24, 0.18, 0.12), [0, -0.08, 0.26], null, subName(2, 'Tomada do Cockpit'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.82, 0.52, 0.48), [0, 0, 0], null, subName(0, 'Núcleo do Tronco'));
+      addMesh(new THREE.CylinderGeometry(0.21, 0.24, 0.14, 16), [0, 0.31, 0.04], null, subName(1, 'Gola Frontal'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.24, 0.16, 0.1), [0, -0.08, 0.25], null, subName(2, 'Tomada do Cockpit'), darkMat);
       break;
     }
     case 'chestPlate': {
-      addMesh(new THREE.BoxGeometry(0.86, 0.32, 0.16), [0, 0, 0], null, subName(0, 'Armadura Peitoral'));
-      addMesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), [-0.26, 0.05, 0.08], null, subName(1, 'Entrada Esquerda'), accentMat);
-      addMesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), [0.26, 0.05, 0.08], null, subName(2, 'Entrada Direita'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.84, 0.28, 0.14), [0, 0, 0], [-0.1, 0, 0], subName(0, 'Armadura Peitoral'));
+      addMesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), [-0.25, 0.03, 0.07], null, subName(1, 'Entrada Esquerda'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), [0.25, 0.03, 0.07], null, subName(2, 'Entrada Direita'), accentMat);
       break;
     }
     case 'skirtFront': {
-      addMesh(new THREE.BoxGeometry(0.32, 0.28, 0.08), [-0.18, 0, 0], null, subName(0, 'Placa Frontal Esq.'));
-      addMesh(new THREE.BoxGeometry(0.32, 0.28, 0.08), [0.18, 0, 0], null, subName(1, 'Placa Frontal Dir.'));
-      addMesh(new THREE.BoxGeometry(0.14, 0.24, 0.1), [0, 0.02, 0.01], null, subName(2, 'Faixa Central'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.3, 0.28, 0.07), [-0.18, 0, 0], [0.18, 0, 0], subName(0, 'Placa Frontal Esq.'));
+      addMesh(new THREE.BoxGeometry(0.3, 0.28, 0.07), [0.18, 0, 0], [0.18, 0, 0], subName(1, 'Placa Frontal Dir.'));
+      addMesh(new THREE.BoxGeometry(0.12, 0.22, 0.09), [0, 0.02, 0.01], [0.12, 0, 0], subName(2, 'Faixa Central'), detailMat);
       break;
     }
-    case 'skirtSide': {
-      addMesh(new THREE.BoxGeometry(0.08, 0.28, 0.42), [0, 0, 0], null, subName(0, 'Aba Lateral'));
-      addMesh(new THREE.BoxGeometry(0.1, 0.1, 0.32), [0, -0.1, 0], null, subName(1, 'Reforço Inferior'), accentMat);
+    case 'skirtSideLeft':
+    case 'skirtSideRight': {
+      addMesh(new THREE.BoxGeometry(0.07, 0.26, 0.42), [0, 0, 0], null, subName(0, 'Aba Lateral'));
+      addMesh(new THREE.BoxGeometry(0.09, 0.09, 0.32), [0, -0.1, 0], null, subName(1, 'Reforço Inferior'), accentMat);
       break;
     }
     case 'headMain': {
-      addMesh(new THREE.BoxGeometry(0.36, 0.34, 0.38), [0, 0, 0], null, subName(0, 'Capacete Frontal'));
-      addMesh(new THREE.BoxGeometry(0.4, 0.16, 0.24), [0, -0.06, 0.04], null, subName(1, 'Bochechas'), accentMat);
-      addMesh(new THREE.BoxGeometry(0.28, 0.24, 0.14), [0, 0.02, -0.18], null, subName(2, 'Nuca'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.34, 0.32, 0.36), [0, 0, 0], null, subName(0, 'Capacete Frontal'));
+      addMesh(new THREE.BoxGeometry(0.38, 0.14, 0.22), [0, -0.07, 0.04], null, subName(1, 'Bochechas'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.26, 0.22, 0.12), [0, 0.02, -0.17], null, subName(2, 'Nuca'), darkMat);
       break;
     }
     case 'visor': {
-      addMesh(new THREE.BoxGeometry(0.32, 0.1, 0.08), [0, 0, 0], null, subName(0, 'Lente da Viseira'));
-      addMesh(new THREE.BoxGeometry(0.35, 0.04, 0.1), [0, 0.04, 0.01], null, subName(1, 'Moldura Sensor'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.32, 0.09, 0.08), [0, 0, 0], null, subName(0, 'Lente da Viseira'));
+      addMesh(new THREE.BoxGeometry(0.34, 0.04, 0.09), [0, 0.04, 0.01], null, subName(1, 'Moldura Sensor'), accentMat);
       break;
     }
     case 'crest': {
-      addMesh(new THREE.BoxGeometry(0.1, 0.14, 0.24), [0, 0, 0], null, subName(0, 'Crista Central'));
-      addMesh(new THREE.BoxGeometry(0.04, 0.2, 0.06), [-0.14, 0.06, 0.08], [0, 0, 0.35], subName(1, 'Antena Esquerda'));
-      addMesh(new THREE.BoxGeometry(0.04, 0.2, 0.06), [0.14, 0.06, 0.08], [0, 0, -0.35], subName(2, 'Antena Direita'));
+      addMesh(new THREE.BoxGeometry(0.1, 0.12, 0.22), [0, 0, 0], null, subName(0, 'Crista Central'));
+      addMesh(new THREE.ConeGeometry(0.032, 0.24, 8), [-0.14, 0.07, 0.08], [0.2, 0, 0.38], subName(1, 'Antena Esquerda'));
+      addMesh(new THREE.ConeGeometry(0.032, 0.24, 8), [0.14, 0.07, 0.08], [0.2, 0, -0.38], subName(2, 'Antena Direita'));
       break;
     }
-    case 'shoulder': {
-      addMesh(new THREE.BoxGeometry(0.38, 0.34, 0.42), [0, 0, 0], null, subName(0, 'Topo do Ombro'));
-      addMesh(new THREE.BoxGeometry(0.12, 0.26, 0.36), [0, -0.05, 0], null, subName(1, 'Lateral Externa'), accentMat);
+    case 'shoulderLeft':
+    case 'shoulderRight': {
+      addMesh(new THREE.BoxGeometry(0.36, 0.28, 0.4), [0, 0.03, 0], null, subName(0, 'Topo do Ombro'));
+      addMesh(new THREE.BoxGeometry(0.1, 0.24, 0.34), [0, -0.06, 0], null, subName(1, 'Lateral Externa'), accentMat);
       break;
     }
-    case 'bicep': {
-      addMesh(new THREE.BoxGeometry(0.24, 0.32, 0.24), [0, 0, 0], null, subName(0, 'Bíceps'));
-      addMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.26, 12), [0, -0.14, 0], [0, 0, Math.PI / 2], subName(1, 'Cotovelo'), accentMat);
+    case 'bicepLeft':
+    case 'bicepRight': {
+      addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 14), [0, 0, 0], null, subName(0, 'Bíceps'));
+      addMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.24, 14), [0, -0.14, 0], [0, 0, Math.PI / 2], subName(1, 'Cotovelo'), darkMat);
       break;
     }
-    case 'forearm': {
-      addMesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), [0, 0, 0], null, subName(0, 'Antebraço'));
-      addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12), [0, -0.18, 0], [0, 0, Math.PI / 2], subName(1, 'Pulso'), detailMat);
+    case 'forearmLeft':
+    case 'forearmRight': {
+      addMesh(new THREE.BoxGeometry(0.24, 0.34, 0.25), [0, 0, 0], null, subName(0, 'Antebraço'));
+      addMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 14), [0, -0.17, 0], [0, 0, Math.PI / 2], subName(1, 'Pulso'), accentMat);
       break;
     }
-    case 'hand': {
-      addMesh(new THREE.BoxGeometry(0.2, 0.18, 0.2), [0, 0, 0], null, subName(0, 'Palma'));
-      addMesh(new THREE.BoxGeometry(0.18, 0.12, 0.14), [0, -0.06, 0.08], null, subName(1, 'Dedos'), accentMat);
+    case 'handLeft':
+    case 'handRight': {
+      addMesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), [0, 0, 0], null, subName(0, 'Palma'));
+      addMesh(new THREE.BoxGeometry(0.16, 0.11, 0.12), [0, -0.05, 0.08], null, subName(1, 'Dedos'), accentMat);
       break;
     }
     case 'backpack': {
-      addMesh(new THREE.BoxGeometry(0.66, 0.42, 0.22), [0, 0, 0], null, subName(0, 'Corpo da Mochila'));
-      addMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 12), [-0.22, -0.12, -0.12], [0.35, 0, 0], subName(1, 'Propulsor Esquerdo'), detailMat);
-      addMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 12), [0.22, -0.12, -0.12], [0.35, 0, 0], subName(2, 'Propulsor Direito'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.64, 0.38, 0.2), [0, 0, 0], null, subName(0, 'Corpo da Mochila'));
+      addMesh(new THREE.CylinderGeometry(0.09, 0.13, 0.22, 14), [-0.21, -0.13, -0.12], [0.35, 0, 0], subName(1, 'Propulsor Esquerdo'), darkMat);
+      addMesh(new THREE.CylinderGeometry(0.09, 0.13, 0.22, 14), [0.21, -0.13, -0.12], [0.35, 0, 0], subName(2, 'Propulsor Direito'), darkMat);
       break;
     }
     case 'weapon':
     default: {
-      addMesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), [0, 0, 0], null, subName(0, 'Corpo do Rifle'));
-      addMesh(new THREE.BoxGeometry(0.1, 0.1, 0.26), [0, 0.15, -0.04], null, subName(1, 'Mira Superior'), accentMat);
-      addMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.32, 10), [0, 0.02, 0.48], [Math.PI / 2, 0, 0], subName(2, 'Cano Compacto'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.16, 0.22, 0.68), [0, 0, 0], null, subName(0, 'Corpo do Rifle'));
+      addMesh(new THREE.BoxGeometry(0.09, 0.09, 0.24), [0, 0.14, -0.04], null, subName(1, 'Mira Superior'), accentMat);
+      addMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 12), [0, 0.02, 0.48], [Math.PI / 2, 0, 0], subName(2, 'Cano Compacto'), darkMat);
       break;
     }
   }
@@ -294,18 +310,34 @@ function clearMountedModel() {
   while (modelGroup.children.length > 0) {
     modelGroup.remove(modelGroup.children[0]);
   }
+  modelGroup.position.set(0, 0, 0);
   modelGroup.rotation.set(0, 0, 0);
+  modelGroup.scale.set(1, 1, 1);
+  modelGroup.visible = false;
 }
 
 function addPartToModel(partData) {
-  if (!partData || modelGroup.getObjectByName(`mounted-${partData.id}`)) return;
+  if (!partData) return;
+  const existingName = `mounted-${partData.id}`;
+  const existing = modelGroup.getObjectByName(existingName);
+  if (existing) {
+    existing.visible = true;
+    modelGroup.visible = true;
+    return;
+  }
+
   const mesh = createPartGeometryGroup(partData, { isGuide: false });
-  mesh.name = `mounted-${partData.id}`;
+  mesh.name = existingName;
   const [mx, my, mz] = Array.isArray(partData.mountPos)
     ? partData.mountPos
     : [0, 1.2, 0.2];
   mesh.position.set(mx, my, mz);
+  mesh.visible = true;
+  mesh.traverse((child) => {
+    child.visible = true;
+  });
   modelGroup.add(mesh);
+  modelGroup.visible = true;
 }
 
 function finalizePartMount(partData) {
@@ -321,7 +353,7 @@ function finalizePartMount(partData) {
 
 function getBaseRequirementStatus(part, allParts) {
   const group = getMountGroup(part);
-  if (group === 'foot') return { allowed: true, reason: 'Base estrutural inicial — toque para exibir guia azul' };
+  if (group === 'foot') return { allowed: true, reason: 'Base inicial — toque para exibir guia azul' };
 
   const hasUnmountedFoot = allParts.some(
     (p) => getMountGroup(p) === 'foot' && !state.assembledParts.has(p.id)
@@ -393,6 +425,66 @@ function setTrayExpanded(expanded) {
   toggleTrayBtn.textContent = isTrayExpanded ? '-' : '+';
   toggleTrayBtn.setAttribute('aria-expanded', String(isTrayExpanded));
   toggleTrayBtn.setAttribute('aria-label', isTrayExpanded ? 'Recolher painel' : 'Expandir painel');
+}
+
+function updateHudKitHeader(kit) {
+  const runners = kit.runners || [];
+  const activeRunner = runners[state.activeRunnerIndex] || runners[0];
+  const activeTag = activeRunner?.tag || activeRunner?.label || 'RX-M1';
+  const totalPieces = getKitTotalPieces(kit);
+
+  if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
+  if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
+  if (hudKitSubEl) {
+    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${activeTag}`;
+  }
+}
+
+function renderRunnerSelector(kit) {
+  if (!runnerSelectorBarEl) return;
+  runnerSelectorBarEl.innerHTML = '';
+
+  const runners = kit.runners || [];
+  if (!state.hudMinimized || runners.length === 0) {
+    runnerSelectorBarEl.classList.add('hidden');
+    return;
+  }
+
+  runnerSelectorBarEl.classList.remove('hidden');
+  runners.forEach((runner, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isActive = idx === state.activeRunnerIndex;
+    btn.className = 'runner-chip-btn' + (isActive ? ' active' : '');
+    const partCount = (runner.parts || []).length;
+    btn.textContent = `${runner.tag || runner.label} (${partCount})`;
+    btn.addEventListener('click', () => {
+      state.activeRunnerIndex = idx;
+      if (runnerManager && typeof runnerManager.setActiveRunner === 'function') {
+        runnerManager.setActiveRunner(idx);
+      }
+      updateHudKitHeader(kit);
+      renderRunnerSelector(kit);
+      showToast(`Cartela ${runner.tag || runner.label}`);
+    });
+    runnerSelectorBarEl.appendChild(btn);
+  });
+}
+
+function setHudMinimized(minimized) {
+  state.hudMinimized = Boolean(minimized);
+  if (hudPanelEl) {
+    hudPanelEl.classList.toggle('minimized', state.hudMinimized);
+  }
+  if (btnToggleHud) {
+    btnToggleHud.textContent = state.hudMinimized ? '+' : '-';
+    btnToggleHud.setAttribute('aria-expanded', String(!state.hudMinimized));
+    btnToggleHud.setAttribute(
+      'aria-label',
+      state.hudMinimized ? 'Expandir painel superior' : 'Minimizar painel superior'
+    );
+  }
+  renderRunnerSelector(currentKit);
 }
 
 function updateCounters(kit) {
@@ -534,7 +626,10 @@ function renderBottomTray(kit) {
       const isGuideActive = state.pendingGuidePartId === part.id;
 
       const li = document.createElement('li');
-      li.className = 'tray-item' + (isGuideActive ? ' guide-active' : '');
+      li.className =
+        'tray-item' +
+        (allowed ? ' mountable' : ' mount-blocked') +
+        (isGuideActive ? ' guide-active' : '');
 
       const info = document.createElement('div');
       info.className = 'tray-item-info';
@@ -553,30 +648,29 @@ function renderBottomTray(kit) {
       const hintEl = document.createElement('span');
       hintEl.className = 'tray-item-hint';
       hintEl.textContent = isGuideActive
-        ? 'Guia azul exibida na cena — toque na guia azul para encaixar'
+        ? 'Guia azul na cena — clique na guia azul para montar'
         : reason;
 
       textWrap.append(nameEl, hintEl);
       info.append(swatch, textWrap);
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `tray-action-btn ${
-        !allowed ? 'mount-locked' : isGuideActive ? 'guide-selected' : 'mount-ready'
+      const statusTag = document.createElement('span');
+      statusTag.className = `tray-status-tag ${
+        !allowed ? 'locked-tag' : isGuideActive ? 'guide-tag' : ''
       }`;
-      btn.textContent = isGuideActive ? 'Guia Azul' : 'Guia';
-      btn.disabled = !allowed;
-      btn.addEventListener('click', () => {
+      statusTag.textContent = !allowed ? 'BLOQUEADA' : isGuideActive ? 'GUIA AZUL' : 'TOCAR';
+
+      li.append(info, statusTag);
+      li.addEventListener('click', () => {
         if (!allowed) {
           showToast(reason);
           return;
         }
         showBlueGuideForPart(part);
         renderBottomTray(kit);
-        showToast(`Guia azul exibida para ${part.name}. Toque na guia na cena.`);
+        showToast(`Guia azul exibida para ${part.name}. Clique na guia na cena para montar.`);
       });
 
-      li.append(info, btn);
       bottomTrayList.appendChild(li);
     });
     return;
@@ -734,7 +828,7 @@ function setStep(stepKey) {
     guideGroup.visible = guideGroup.children.length > 0;
   }
 
-  // Nunca exibe o robô pronto antes de ter peças montadas; mostra apenas o que foi montado.
+  // Mostra apenas o que foi realmente montado até o momento; nunca exibe robô pronto sem peças montadas.
   modelGroup.visible = !isCut && modelGroup.children.length > 0;
 
   if (paintPanel) {
@@ -764,16 +858,6 @@ function setStep(stepKey) {
     inspectionManager.setEnabled(isInspect);
   }
   renderBottomTray(currentKit);
-}
-
-function updateHudKitHeader(kit) {
-  const firstRunnerTag = kit.runners?.[0]?.tag || kit.runners?.[0]?.label || 'RX-M1';
-  const totalPieces = getKitTotalPieces(kit);
-  if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
-  if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
-  if (hudKitSubEl) {
-    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${firstRunnerTag}`;
-  }
 }
 
 function syncCanvasViewportAndRender() {
@@ -813,6 +897,7 @@ function openKitInWorkbench(kitId) {
   if (libraryViewEl) libraryViewEl.classList.add('hidden');
   if (workbenchHudEl) workbenchHudEl.classList.remove('hidden');
 
+  setHudMinimized(false);
   updateHudKitHeader(kit);
   if (runnerManager && typeof runnerManager.loadKit === 'function') {
     runnerManager.loadKit(kit);
@@ -841,7 +926,7 @@ function showLibrary() {
   state.viewMode = 'library';
   state.turntableSpinning = false;
   state.naturalLightEnabled = true;
-  clearGuideMesh();
+  clearMountedModel();
 
   if (studio && typeof studio.setNaturalLightEnabled === 'function') {
     studio.setNaturalLightEnabled(true);
@@ -1098,6 +1183,12 @@ if (btnBackLibrary) {
     e.preventDefault();
     e.stopPropagation();
     showLibrary();
+  });
+}
+
+if (btnToggleHud) {
+  btnToggleHud.addEventListener('click', () => {
+    setHudMinimized(!state.hudMinimized);
   });
 }
 
