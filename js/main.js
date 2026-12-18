@@ -473,7 +473,9 @@ function setPaintTool(tool) {
   if (state.paintTool !== 'brush' && brushPopover) {
     brushPopover.classList.add('hidden');
   }
-  paintManager.updateCursor();
+  if (paintManager && typeof paintManager.updateCursor === 'function') {
+    paintManager.updateCursor();
+  }
 }
 
 function setPaintFinish(finish) {
@@ -485,7 +487,7 @@ function setPaintFinish(finish) {
   renderPalette();
 }
 
-function renderInspectionLampsUi({ lamps, selectedLampId }) {
+function renderInspectionLampsUi({ lamps = [], selectedLampId = null } = {}) {
   if (lampCountEl) {
     lampCountEl.textContent = String(lamps.length);
   }
@@ -517,7 +519,9 @@ function renderInspectionLampsUi({ lamps, selectedLampId }) {
 
     chip.append(dot, label);
     chip.addEventListener('click', () => {
-      inspectionManager.selectLamp(lamp.id);
+      if (inspectionManager && typeof inspectionManager.selectLamp === 'function') {
+        inspectionManager.selectLamp(lamp.id);
+      }
     });
     lampSelectorRow.appendChild(chip);
   });
@@ -543,17 +547,15 @@ function setStep(stepKey) {
   const nextStep = validSteps.includes(stepKey) ? stepKey : validSteps[0];
 
   state.currentStep = nextStep;
-  if (stepBarEl) {
-    stepBarEl.querySelectorAll('.step-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.step === nextStep);
-    });
-  }
+  renderStepBar(currentKit);
 
   const isCut = nextStep === 'cut';
   const isPaint = nextStep === 'paint';
   const isInspect = nextStep === 'inspect';
 
-  runnerManager.runnerGroup.visible = isCut;
+  if (runnerManager && runnerManager.runnerGroup) {
+    runnerManager.runnerGroup.visible = isCut;
+  }
   modelGroup.visible = !isCut;
 
   if (isPaint || isInspect) {
@@ -574,12 +576,18 @@ function setStep(stepKey) {
   if (!isInspect) {
     state.turntableSpinning = false;
     state.naturalLightEnabled = true;
-    studio.setNaturalLightEnabled(true);
+    if (studio && typeof studio.setNaturalLightEnabled === 'function') {
+      studio.setNaturalLightEnabled(true);
+    }
     syncInspectionButtons();
   }
 
-  paintManager.setEnabled(isPaint);
-  inspectionManager.setEnabled(isInspect);
+  if (paintManager && typeof paintManager.setEnabled === 'function') {
+    paintManager.setEnabled(isPaint);
+  }
+  if (inspectionManager && typeof inspectionManager.setEnabled === 'function') {
+    inspectionManager.setEnabled(isInspect);
+  }
   renderBottomTray(currentKit);
 }
 
@@ -601,17 +609,26 @@ function openKitInWorkbench(kitId) {
   resetKitSessionState(kit.hasPrep);
   cutOrder.length = 0;
   clearMountedModel();
-  inspectionManager.clearLamps();
-  paintManager.undoStack.length = 0;
-  paintManager.redoStack.length = 0;
-  paintManager.notifyHistoryChange();
+
+  if (inspectionManager && typeof inspectionManager.clearLamps === 'function') {
+    inspectionManager.clearLamps();
+  }
+  if (paintManager) {
+    if (Array.isArray(paintManager.undoStack)) paintManager.undoStack.length = 0;
+    if (Array.isArray(paintManager.redoStack)) paintManager.redoStack.length = 0;
+    if (typeof paintManager.notifyHistoryChange === 'function') {
+      paintManager.notifyHistoryChange();
+    }
+  }
 
   document.body.classList.remove('mode-library');
   if (libraryViewEl) libraryViewEl.classList.add('hidden');
   if (workbenchHudEl) workbenchHudEl.classList.remove('hidden');
 
   updateHudKitHeader(kit);
-  runnerManager.loadKit(kit);
+  if (runnerManager && typeof runnerManager.loadKit === 'function') {
+    runnerManager.loadKit(kit);
+  }
   updateCounters(kit);
   setTrayExpanded(false);
   renderStepBar(kit);
@@ -622,7 +639,9 @@ function openKitInWorkbench(kitId) {
   renderInspectionLampsUi({ lamps: [], selectedLampId: null });
   syncInspectionButtons();
   setStep('cut');
-  studio.resetCamera();
+  if (studio && typeof studio.resetCamera === 'function') {
+    studio.resetCamera();
+  }
   showToast(`Bancada: ${kit.name}`);
 }
 
@@ -630,17 +649,25 @@ function showLibrary() {
   state.viewMode = 'library';
   state.turntableSpinning = false;
   state.naturalLightEnabled = true;
-  studio.setNaturalLightEnabled(true);
-  paintManager.setEnabled(false);
-  inspectionManager.setEnabled(false);
-  setUiHidden(false);
 
+  if (studio && typeof studio.setNaturalLightEnabled === 'function') {
+    studio.setNaturalLightEnabled(true);
+  }
+  if (paintManager && typeof paintManager.setEnabled === 'function') {
+    paintManager.setEnabled(false);
+  }
+  if (inspectionManager && typeof inspectionManager.setEnabled === 'function') {
+    inspectionManager.setEnabled(false);
+  }
+
+  setUiHidden(false);
   document.body.classList.add('mode-library');
   if (libraryViewEl) libraryViewEl.classList.remove('hidden');
   if (workbenchHudEl) workbenchHudEl.classList.add('hidden');
   if (bottomTrayPanel) bottomTrayPanel.classList.add('hidden');
   if (paintPanel) paintPanel.classList.add('hidden');
   if (inspectionPanel) inspectionPanel.classList.add('hidden');
+  if (brushPopover) brushPopover.classList.add('hidden');
 }
 
 function createKitCard(kit, line) {
@@ -773,7 +800,9 @@ function renderLibraryRows() {
 
 resetState();
 const studio = createStudio(container);
-studio.scene.add(modelGroup);
+if (studio && studio.scene) {
+  studio.scene.add(modelGroup);
+}
 
 const runnerManager = new RunnerManager(
   studio.scene,
@@ -827,7 +856,9 @@ renderLibraryRows();
 showLibrary();
 
 if (btnBackLibrary) {
-  btnBackLibrary.addEventListener('click', () => {
+  btnBackLibrary.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     showLibrary();
   });
 }
@@ -869,13 +900,13 @@ if (btnToolAirbrush) {
 
 if (btnUndo) {
   btnUndo.addEventListener('click', () => {
-    if (paintManager.undo()) showToast('Pintura desfeita');
+    if (paintManager && paintManager.undo()) showToast('Pintura desfeita');
   });
 }
 
 if (btnRedo) {
   btnRedo.addEventListener('click', () => {
-    if (paintManager.redo()) showToast('Pintura refeita');
+    if (paintManager && paintManager.redo()) showToast('Pintura refeita');
   });
 }
 
@@ -911,6 +942,7 @@ if (paintPanel && brushPopover) {
 
 if (btnAddLamp) {
   btnAddLamp.addEventListener('click', () => {
+    if (!inspectionManager || typeof inspectionManager.addLamp !== 'function') return;
     const res = inspectionManager.addLamp();
     if (!res.ok) {
       showToast(res.reason);
@@ -922,6 +954,7 @@ if (btnAddLamp) {
 
 if (btnClearLamps) {
   btnClearLamps.addEventListener('click', () => {
+    if (!inspectionManager || typeof inspectionManager.clearLamps !== 'function') return;
     inspectionManager.clearLamps();
     showToast('Lâmpadas removidas');
   });
@@ -930,7 +963,9 @@ if (btnClearLamps) {
 if (btnToggleNaturalLight) {
   btnToggleNaturalLight.addEventListener('click', () => {
     state.naturalLightEnabled = !state.naturalLightEnabled;
-    studio.setNaturalLightEnabled(state.naturalLightEnabled);
+    if (studio && typeof studio.setNaturalLightEnabled === 'function') {
+      studio.setNaturalLightEnabled(state.naturalLightEnabled);
+    }
     syncInspectionButtons();
     showToast(state.naturalLightEnabled ? 'Luz natural restaurada' : 'Luz natural cortada');
   });
@@ -946,6 +981,7 @@ if (btnToggleTurntable) {
 
 nudgeButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (!inspectionManager || typeof inspectionManager.moveSelectedLampBy !== 'function') return;
     const [dx, dy, dz] = (btn.dataset.move || '0,0,0').split(',').map(Number);
     inspectionManager.moveSelectedLampBy(dx || 0, dy || 0, dz || 0);
   });
@@ -977,7 +1013,9 @@ document.addEventListener('pointerup', (e) => {
 
 if (resetCamBtn) {
   resetCamBtn.addEventListener('click', () => {
-    studio.resetCamera();
+    if (studio && typeof studio.resetCamera === 'function') {
+      studio.resetCamera();
+    }
     showToast('Câmera centralizada');
   });
 }
@@ -990,10 +1028,12 @@ function loop(now) {
   lastTime = now;
 
   if (state.viewMode === 'workbench') {
-    studio.update();
-    runnerManager.update(dt);
-    inspectionManager.update(dt);
-    studio.renderer.render(studio.scene, studio.camera);
+    if (studio && typeof studio.update === 'function') studio.update();
+    if (runnerManager && typeof runnerManager.update === 'function') runnerManager.update(dt);
+    if (inspectionManager && typeof inspectionManager.update === 'function') inspectionManager.update(dt);
+    if (studio && studio.renderer && studio.scene && studio.camera) {
+      studio.renderer.render(studio.scene, studio.camera);
+    }
   }
 }
 
