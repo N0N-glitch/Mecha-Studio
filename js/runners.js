@@ -1,5 +1,161 @@
 import * as THREE from 'three';
 
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  // Som seco de alicate cortando plástico
+  playSnip() {
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const bufferSize = this.ctx.sampleRate * 0.045;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2200, now);
+    filter.Q.setValueAtTime(2.5, now);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.045);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start(now);
+  }
+
+  // Som suave quando a peça inteira se solta da cartela
+  playDetach() {
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.09);
+
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+}
+
+function createRunnerLabelMesh(text, colorHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = colorHex;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, 112, 112);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 76px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 64, 68);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.BoxGeometry(0.55, 0.06, 0.55);
+  const sideMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 });
+  const topMat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.4 });
+
+  return new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+}
+
+function createPartMesh(partData) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({
+    color: partData.color,
+    roughness: partData.roughness,
+    metalness: partData.metalness
+  });
+
+  if (partData.geometryType === 'chestPlate') {
+    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.3), mat);
+    main.castShadow = true;
+    main.receiveShadow = true;
+    group.add(main);
+
+    // Detalhe frontal em relevo (escotilha do cockpit)
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      roughness: 0.35,
+      metalness: 0.1
+    });
+    const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.65), accentMat);
+    hatch.position.set(0, 0.2, 0.08);
+    hatch.castShadow = true;
+    group.add(hatch);
+
+    // Aberturas laterais
+    const ventMat = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      roughness: 0.4,
+      metalness: 0.15
+    });
+    const ventL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMat);
+    ventL.position.set(-0.48, 0.18, -0.18);
+    ventL.castShadow = true;
+    group.add(ventL);
+
+    const ventR = ventL.clone();
+    ventR.position.x = 0.48;
+    group.add(ventR);
+  } else {
+    // Viseira / crista da cabeça
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), mat);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+
+    const crestMat = new THREE.MeshStandardMaterial({
+      color: '#ef4444',
+      roughness: 0.35,
+      metalness: 0.1
+    });
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.55), crestMat);
+    crest.position.set(0, 0.18, 0);
+    crest.castShadow = true;
+    group.add(crest);
+  }
+
+  return group;
+}
+
 export class RunnerManager {
   constructor(scene, camera, domElement, state, callbacks = {}) {
     this.scene = scene;
@@ -7,212 +163,239 @@ export class RunnerManager {
     this.domElement = domElement;
     this.state = state;
     this.callbacks = callbacks;
-
-    this.runnerGroup = new THREE.Group();
-    this.runnerGroup.name = 'RunnerGroup';
-    this.scene.add(this.runnerGroup);
-
-    this.kit = null;
-    this.partMeshes = new Map();
-    this.pinMeshes = [];
-    this.detachedAnimations = [];
+    this.sfx = new SoundFX();
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
 
-    this._onPointerDown = this._onPointerDown.bind(this);
-    this._onPointerUp = this._onPointerUp.bind(this);
-    this.domElement.addEventListener('pointerdown', this._onPointerDown);
-    this.domElement.addEventListener('pointerup', this._onPointerUp);
+    this.gateMeshes = [];
+    this.hoveredGate = null;
+    this.partMeshes = new Map();
+    this.partToGates = new Map();
+    this.detachingAnims = [];
+    this.runnerGroup = new THREE.Group();
+    this.scene.add(this.runnerGroup);
+
+    this.bindEvents();
   }
 
-  dispose() {
-    this.domElement.removeEventListener('pointerdown', this._onPointerDown);
-    this.domElement.removeEventListener('pointerup', this._onPointerUp);
-    this._clearGroup();
-    this.scene.remove(this.runnerGroup);
-  }
-
-  _clearGroup() {
-    while (this.runnerGroup.children.length > 0) {
-      const child = this.runnerGroup.children[0];
-      this.runnerGroup.remove(child);
-    }
+  loadKit(kitData) {
+    // Limpa cartela anterior se houver
+    this.runnerGroup.clear();
+    this.gateMeshes = [];
     this.partMeshes.clear();
-    this.pinMeshes = [];
-    this.detachedAnimations = [];
-  }
+    this.partToGates.clear();
+    this.detachingAnims = [];
 
-  loadKit(kit) {
-    this.kit = kit;
-    this._clearGroup();
-
+    const runner = kitData.runners[0];
     const frameMat = new THREE.MeshStandardMaterial({
-      color: '#475569',
-      roughness: 0.5,
-      metalness: 0.35
+      color: runner.color,
+      roughness: 0.42,
+      metalness: 0.08
     });
 
-    const gateMat = new THREE.MeshStandardMaterial({
-      color: '#f97316',
-      emissive: '#ea580c',
-      emissiveIntensity: 0.35,
-      roughness: 0.4
-    });
+    const w = runner.width;
+    const d = runner.depth;
+    const t = runner.thickness;
+    const hw = w / 2;
+    const hd = d / 2;
 
-    kit.runners.forEach((runner, rIdx) => {
-      const rGroup = new THREE.Group();
-      rGroup.name = runner.id || `runner-${rIdx}`;
-      const [ox, oy, oz] = runner.origin || [0, 0, 0];
-      rGroup.position.set(ox, oy, oz);
+    // 4 barras da moldura externa
+    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, w, 12), frameMat);
+    topBar.rotation.z = Math.PI / 2;
+    topBar.position.set(0, 0.1, -hd);
+    topBar.castShadow = true;
 
-      const railTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.08), frameMat);
-      railTop.position.set(0, 0.95, 0);
-      rGroup.add(railTop);
+    const bottomBar = topBar.clone();
+    bottomBar.position.z = hd;
 
-      const railBot = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.08), frameMat);
-      railBot.position.set(0, -0.95, 0);
-      rGroup.add(railBot);
+    const leftBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, d, 12), frameMat);
+    leftBar.rotation.x = Math.PI / 2;
+    leftBar.position.set(-hw, 0.1, 0);
+    leftBar.castShadow = true;
 
-      const railLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.08), frameMat);
-      railLeft.position.set(-1.06, 0, 0);
-      rGroup.add(railLeft);
+    const rightBar = leftBar.clone();
+    rightBar.position.x = hw;
 
-      const railRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.08), frameMat);
-      railRight.position.set(1.06, 0, 0);
-      rGroup.add(railRight);
+    // Haste divisória central
+    const centerBar = leftBar.clone();
+    centerBar.position.x = 0;
 
-      (runner.parts || []).forEach((partData) => {
-        const pHolder = new THREE.Group();
-        pHolder.name = `part-holder-${partData.id}`;
-        const [rx, ry, rz] = partData.runnerPos || [0, 0, 0];
-        pHolder.position.set(rx, ry, rz);
-        const [sx, sy, sz] = partData.scale || [1, 1, 1];
-        pHolder.scale.set(sx, sy, sz);
+    // Plaquinha identificadora "A"
+    const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
+    labelMesh.position.set(-hw + 0.35, 0.18, -hd - 0.32);
+    labelMesh.castShadow = true;
 
-        const bodyMat = new THREE.MeshStandardMaterial({
-          color: partData.color || '#94a3b8',
-          roughness: 0.45,
-          metalness: 0.3
+    this.runnerGroup.add(topBar, bottomBar, leftBar, rightBar, centerBar, labelMesh);
+
+    // Peças e pinos de corte (gates)
+    runner.parts.forEach((part) => {
+      const partMesh = createPartMesh(part);
+      partMesh.position.set(part.position.x, part.position.y, part.position.z);
+      partMesh.userData = { partId: part.id, partData: part };
+      this.runnerGroup.add(partMesh);
+      this.partMeshes.set(part.id, partMesh);
+
+      const gateIds = [];
+
+      part.gates.forEach((gate) => {
+        const start = new THREE.Vector3(...gate.start);
+        const end = new THREE.Vector3(...gate.end);
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const length = dir.length();
+
+        const gateGeo = new THREE.CylinderGeometry(0.055, 0.055, length, 10);
+        const gateMat = new THREE.MeshStandardMaterial({
+          color: '#f97316', // Laranja bem visível para indicar ponto de corte
+          emissive: '#9a3412',
+          emissiveIntensity: 0.25,
+          roughness: 0.35
         });
 
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.35), bodyMat);
-        mesh.userData.partId = partData.id;
-        pHolder.add(mesh);
+        const gateMesh = new THREE.Mesh(gateGeo, gateMat);
+        gateMesh.position.copy(start).addScaledVector(dir, 0.5);
+        gateMesh.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          dir.clone().normalize()
+        );
+        gateMesh.castShadow = true;
+        gateMesh.userData = {
+          gateId: gate.id,
+          partId: part.id,
+          partData: part
+        };
 
-        const gatePin = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 12), gateMat);
-        gatePin.position.set(0, 0.32, 0);
-        gatePin.userData.partId = partData.id;
-        gatePin.userData.isGatePin = true;
-        pHolder.add(gatePin);
-        this.pinMeshes.push(gatePin);
-
-        rGroup.add(pHolder);
-        this.partMeshes.set(partData.id, {
-          holder: pHolder,
-          mesh,
-          gatePin,
-          partData,
-          runnerIndex: rIdx
-        });
+        this.runnerGroup.add(gateMesh);
+        this.gateMeshes.push(gateMesh);
+        gateIds.push(gate.id);
       });
 
-      this.runnerGroup.add(rGroup);
+      this.partToGates.set(part.id, gateIds);
     });
 
-    this.selectRunner(0);
+    this.runnerGroup.position.set(
+      runner.position.x,
+      runner.position.y,
+      runner.position.z
+    );
   }
 
-  selectRunner(index) {
-    if (!this.kit || !Array.isArray(this.kit.runners) || this.kit.runners.length === 0) return;
-    const safeIndex = Math.max(0, Math.min(this.kit.runners.length - 1, index));
-    this.state.activeRunnerIndex = safeIndex;
-
-    this.runnerGroup.children.forEach((child, idx) => {
-      const isActive = idx === safeIndex;
-      child.visible = isActive;
-      if (isActive) {
-        const [ox, oy, oz] = this.kit.runners[idx].origin || [0, 0, 0];
-        child.position.set(ox, oy, oz);
-      }
-    });
-  }
-
-  _onPointerDown(e) {
-    this.pointerDownPos = { x: e.clientX, y: e.clientY };
-  }
-
-  _onPointerUp(e) {
-    if (this.state.currentStep !== 'cut' || !this.runnerGroup.visible) return;
-    const dx = e.clientX - this.pointerDownPos.x;
-    const dy = e.clientY - this.pointerDownPos.y;
-    if (Math.hypot(dx, dy) > 8) return;
-
+  updatePointer(event) {
     const rect = this.domElement.getBoundingClientRect();
-    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const targets = [];
-    this.partMeshes.forEach((entry, partId) => {
-      if (!this.state.detachedParts.has(partId) && entry.holder.parent && entry.holder.parent.visible) {
-        targets.push(entry.holder);
-      }
-    });
-
-    const hits = this.raycaster.intersectObjects(targets, true);
-    if (hits.length === 0) return;
-
-    let obj = hits[0].object;
-    let foundPartId = null;
-    while (obj) {
-      if (obj.userData && obj.userData.partId) {
-        foundPartId = obj.userData.partId;
-        break;
-      }
-      obj = obj.parent;
-    }
-
-    if (foundPartId && !this.state.detachedParts.has(foundPartId)) {
-      this.detachPart(foundPartId);
-    }
+    this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
-  detachPart(partId) {
-    const entry = this.partMeshes.get(partId);
-    if (!entry) return;
+  handlePointerMove = (event) => {
+    this.updatePointer(event);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.gateMeshes, false);
 
-    this.state.detachedParts.add(partId);
-    if (entry.gatePin) {
-      entry.gatePin.visible = false;
+    if (this.hoveredGate) {
+      this.hoveredGate.material.color.set('#f97316');
+      this.hoveredGate.material.emissive.set('#9a3412');
+      this.hoveredGate.material.emissiveIntensity = 0.25;
+      this.hoveredGate.scale.set(1, 1, 1);
+      this.hoveredGate = null;
+      this.domElement.style.cursor = 'grab';
     }
 
-    this.detachedAnimations.push({
-      holder: entry.holder,
-      elapsed: 0,
-      duration: 0.45
-    });
+    if (hits.length > 0) {
+      const mesh = hits[0].object;
+      this.hoveredGate = mesh;
+      mesh.material.color.set('#fde047');
+      mesh.material.emissive.set('#eab308');
+      mesh.material.emissiveIntensity = 0.65;
+      mesh.scale.set(1.25, 1, 1.25);
+      this.domElement.style.cursor = 'crosshair';
+    }
+  };
 
-    if (typeof this.callbacks.onPartDetached === 'function') {
-      this.callbacks.onPartDetached(entry.partData);
+  handlePointerDown = (event) => {
+    if (event.button !== 0) return;
+    this.pointerDownPos = { x: event.clientX, y: event.clientY };
+  };
+
+  handlePointerUp = (event) => {
+    if (event.button !== 0) return;
+    // Ignora se o usuário arrastou para girar a câmera
+    const dist = Math.hypot(
+      event.clientX - this.pointerDownPos.x,
+      event.clientY - this.pointerDownPos.y
+    );
+    if (dist > 6) return;
+
+    this.updatePointer(event);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.gateMeshes, false);
+
+    if (hits.length > 0) {
+      this.cutGate(hits[0].object);
+    }
+  };
+
+  cutGate(gateMesh) {
+    const { gateId, partId, partData } = gateMesh.userData;
+    if (this.state.cutGates.has(gateId)) return;
+
+    this.state.cutGates.add(gateId);
+    this.sfx.playSnip();
+
+    // Remove o pino cortado da cena e da lista interativa
+    this.runnerGroup.remove(gateMesh);
+    this.gateMeshes = this.gateMeshes.filter((m) => m !== gateMesh);
+    if (this.hoveredGate === gateMesh) {
+      this.hoveredGate = null;
+      this.domElement.style.cursor = 'grab';
+    }
+
+    // Verifica se todos os pinos da peça foram cortados
+    const allGateIds = this.partToGates.get(partId) || [];
+    const allCut = allGateIds.every((id) => this.state.cutGates.has(id));
+
+    if (allCut && !this.state.detachedParts.has(partId)) {
+      this.state.detachedParts.add(partId);
+      this.sfx.playDetach();
+
+      const partMesh = this.partMeshes.get(partId);
+      if (partMesh) {
+        this.detachingAnims.push({
+          mesh: partMesh,
+          progress: 0,
+          startY: partMesh.position.y,
+          startScale: 1
+        });
+      }
+
+      if (this.callbacks.onPartDetached) {
+        this.callbacks.onPartDetached(partData);
+      }
     }
   }
 
   update(dt) {
-    for (let i = this.detachedAnimations.length - 1; i >= 0; i--) {
-      const anim = this.detachedAnimations[i];
-      anim.elapsed += dt;
-      const t = Math.min(1, anim.elapsed / anim.duration);
-      anim.holder.position.z = t * 0.45;
-      anim.holder.position.y += dt * 0.35;
-      const s = 1 - t * 0.35;
-      anim.holder.scale.setScalar(Math.max(0.1, s));
+    for (let i = this.detachingAnims.length - 1; i >= 0; i--) {
+      const anim = this.detachingAnims[i];
+      anim.progress += dt * 1.9;
+      const t = Math.min(anim.progress, 1);
+
+      // Sobe girando levemente e desaparece para ir à bandeja
+      anim.mesh.position.y = anim.startY + t * 1.6;
+      anim.mesh.rotation.y = t * Math.PI * 0.65;
+      const s = 1 - t * 0.9;
+      anim.mesh.scale.set(s, s, s);
 
       if (t >= 1) {
-        anim.holder.visible = false;
-        this.detachedAnimations.splice(i, 1);
+        this.runnerGroup.remove(anim.mesh);
+        this.detachingAnims.splice(i, 1);
       }
     }
+  }
+
+  bindEvents() {
+    this.domElement.addEventListener('pointermove', this.handlePointerMove);
+    this.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    this.domElement.addEventListener('pointerup', this.handlePointerUp);
   }
 }
