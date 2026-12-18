@@ -1,6 +1,8 @@
 export const state = {
   viewMode: 'library',        // 'library' | 'workbench'
   activeKitId: 'rx-01',
+  activeRunnerIndex: 0,
+  hudMinimized: false,
   kitHasPreAssembly: false,
   kitHasPrep: false,
   currentStep: 'cut',         // 'cut' | 'pre_assembly' | 'assemble' | 'paint' | 'inspect'
@@ -22,6 +24,8 @@ export const state = {
 
 export function resetKitSessionState(hasPreAssembly = false) {
   const prep = Boolean(hasPreAssembly);
+  state.activeRunnerIndex = 0;
+  state.hudMinimized = false;
   state.kitHasPreAssembly = prep;
   state.kitHasPrep = prep;
   state.currentStep = 'cut';
