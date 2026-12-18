@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { RunnerManager } from './runners.js';
+import { PaintManager, PAINT_PALETTE, FINISH_PRESETS } from './painting.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
 
 const container = document.getElementById('canvas-container');
@@ -19,8 +20,23 @@ const toggleTrayBtn = document.getElementById('btn-toggle-tray');
 const bottomTrayEmpty = document.getElementById('bottom-tray-empty');
 const bottomTrayList = document.getElementById('bottom-tray-list');
 
+const paintPanel = document.getElementById('paint-panel');
+const paintToolToggle = document.getElementById('paint-tool-toggle');
+const btnToolBrush = document.getElementById('btn-tool-brush');
+const btnToolAirbrush = document.getElementById('btn-tool-airbrush');
+const btnUndo = document.getElementById('btn-paint-undo');
+const btnRedo = document.getElementById('btn-paint-redo');
+const finishButtons = Array.from(document.querySelectorAll('.finish-btn'));
+const paletteGrid = document.getElementById('paint-palette-grid');
+const brushPopover = document.getElementById('brush-popover');
+const shapeButtons = Array.from(document.querySelectorAll('.shape-btn'));
+const brushSizeSlider = document.getElementById('brush-size-slider');
+const brushSizeValue = document.getElementById('brush-size-value');
+const brushPreview = document.getElementById('brush-preview');
+
 const cutOrder = [];
 let isTrayExpanded = false;
+let brushHoldTimer = null;
 
 const modelGroup = new THREE.Group();
 modelGroup.name = 'AssembledModelGroup';
@@ -35,7 +51,7 @@ function showToast(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
     toastEl.classList.add('hidden');
-  }, 2300);
+  }, 2200);
 }
 
 function getAllParts(kit) {
@@ -58,16 +74,17 @@ function classifyPart(part) {
 
 function createMountedPartMesh(partData) {
   const group = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({
+  const baseMat = new THREE.MeshStandardMaterial({
     color: partData.color || '#94a3b8',
     roughness: partData.roughness ?? 0.4,
     metalness: partData.metalness ?? 0.1
   });
 
   if (partData.geometryType === 'chestPlate') {
-    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 1.3), mat);
+    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 1.3), baseMat);
     main.castShadow = true;
     main.receiveShadow = true;
+    main.userData.subpartName = 'Base do Peitoral';
     group.add(main);
 
     const accentMat = new THREE.MeshStandardMaterial({
@@ -77,11 +94,36 @@ function createMountedPartMesh(partData) {
     });
     const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.65), accentMat);
     hatch.position.set(0, 0.21, 0.08);
+    hatch.castShadow = true;
+    hatch.userData.subpartName = 'Escotilha Central';
     group.add(hatch);
+
+    const ventMatL = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      roughness: 0.4,
+      metalness: 0.15
+    });
+    const ventL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMatL);
+    ventL.position.set(-0.48, 0.18, -0.18);
+    ventL.castShadow = true;
+    ventL.userData.subpartName = 'Abertura Esquerda';
+    group.add(ventL);
+
+    const ventMatR = new THREE.MeshStandardMaterial({
+      color: '#facc15',
+      roughness: 0.4,
+      metalness: 0.15
+    });
+    const ventR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMatR);
+    ventR.position.set(0.48, 0.18, -0.18);
+    ventR.castShadow = true;
+    ventR.userData.subpartName = 'Abertura Direita';
+    group.add(ventR);
   } else {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), mat);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), baseMat);
     base.castShadow = true;
     base.receiveShadow = true;
+    base.userData.subpartName = 'Base da Viseira';
     group.add(base);
 
     const crestMat = new THREE.MeshStandardMaterial({
@@ -91,6 +133,8 @@ function createMountedPartMesh(partData) {
     });
     const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.55), crestMat);
     crest.position.set(0, 0.18, 0);
+    crest.castShadow = true;
+    crest.userData.subpartName = 'Crista da Cabeça';
     group.add(crest);
   }
 
@@ -108,7 +152,12 @@ function addPartToModel(partData) {
   modelGroup.add(mesh);
 }
 
-function canMountPart(part, allParts, unmountedParts) {
+function ensurePaintableModel(kit) {
+  if (modelGroup.children.length > 0) return;
+  getAllParts(kit).forEach((part) => addPartToModel(part));
+}
+
+function canMountPart(part, unmountedParts) {
   const category = classifyPart(part);
   if (category === 'leg') return true;
 
@@ -124,13 +173,9 @@ function canMountPart(part, allParts, unmountedParts) {
 function getMountLockReason(part, unmountedParts) {
   const category = classifyPart(part);
   const hasRemainingLeg = unmountedParts.some((p) => classifyPart(p) === 'leg');
-  if (category !== 'leg' && hasRemainingLeg) {
-    return 'Monte as pernas primeiro';
-  }
+  if (category !== 'leg' && hasRemainingLeg) return 'Monte as pernas primeiro';
   const hasRemainingTorso = unmountedParts.some((p) => classifyPart(p) === 'torso');
-  if (category === 'other' && hasRemainingTorso) {
-    return 'Monte o tronco antes das demais';
-  }
+  if (category === 'other' && hasRemainingTorso) return 'Monte o tronco antes das demais';
   return 'Pronta para encaixar';
 }
 
@@ -145,11 +190,8 @@ function getSortedMountableParts(allParts) {
   const priorityRank = { leg: 0, torso: 1, other: 2 };
 
   return remaining.sort((a, b) => {
-    const catA = classifyPart(a);
-    const catB = classifyPart(b);
-    const rankDiff = priorityRank[catA] - priorityRank[catB];
+    const rankDiff = priorityRank[classifyPart(a)] - priorityRank[classifyPart(b)];
     if (rankDiff !== 0) return rankDiff;
-
     const idxA = cutIndexMap.has(a.id) ? cutIndexMap.get(a.id) : Number.MAX_SAFE_INTEGER;
     const idxB = cutIndexMap.has(b.id) ? cutIndexMap.get(b.id) : Number.MAX_SAFE_INTEGER;
     return idxA - idxB;
@@ -250,7 +292,7 @@ function renderBottomTray(kit) {
 
     bottomTrayEmpty.classList.add('hidden');
     mountable.forEach((part) => {
-      const allowed = canMountPart(part, allParts, mountable);
+      const allowed = canMountPart(part, mountable);
       const reason = getMountLockReason(part, mountable);
 
       const li = document.createElement('li');
@@ -303,8 +345,69 @@ function renderBottomTray(kit) {
   bottomTrayPanel.classList.add('hidden');
 }
 
+function updateBrushPreview() {
+  if (!brushPreview) return;
+  brushPreview.className = `brush-preview shape-${state.brushShape}`;
+  brushPreview.style.width = `${state.brushSize}px`;
+  brushPreview.style.height = `${state.brushSize}px`;
+  brushPreview.style.backgroundColor = state.paintColor;
+  if (brushSizeValue) brushSizeValue.textContent = String(state.brushSize);
+}
+
+function renderPalette() {
+  if (!paletteGrid) return;
+  paletteGrid.innerHTML = '';
+
+  PAINT_PALETTE.forEach((hex) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `palette-swatch finish-${state.paintFinish}`;
+    if (state.paintColor.toLowerCase() === hex.toLowerCase()) {
+      btn.classList.add('active');
+    }
+    btn.style.backgroundColor = hex;
+    btn.title = `${FINISH_PRESETS[state.paintFinish]?.label || 'Padrão'} • ${hex}`;
+    btn.addEventListener('click', () => {
+      state.paintColor = hex;
+      renderPalette();
+      updateBrushPreview();
+    });
+    paletteGrid.appendChild(btn);
+  });
+}
+
+function setPaintTool(tool) {
+  state.paintTool = tool === 'airbrush' ? 'airbrush' : 'brush';
+  if (paintToolToggle) {
+    paintToolToggle.dataset.active = state.paintTool;
+  }
+  if (btnToolBrush) {
+    const active = state.paintTool === 'brush';
+    btnToolBrush.classList.toggle('active', active);
+    btnToolBrush.setAttribute('aria-selected', String(active));
+  }
+  if (btnToolAirbrush) {
+    const active = state.paintTool === 'airbrush';
+    btnToolAirbrush.classList.toggle('active', active);
+    btnToolAirbrush.setAttribute('aria-selected', String(active));
+  }
+  if (state.paintTool !== 'brush' && brushPopover) {
+    brushPopover.classList.add('hidden');
+  }
+  paintManager.updateCursor();
+}
+
+function setPaintFinish(finish) {
+  if (!FINISH_PRESETS[finish]) return;
+  state.paintFinish = finish;
+  finishButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.finish === finish);
+  });
+  renderPalette();
+}
+
 function setStep(stepKey) {
-  if (stepKey !== 'cut' && stepKey !== 'assemble') return;
+  if (stepKey !== 'cut' && stepKey !== 'assemble' && stepKey !== 'paint') return;
 
   state.currentStep = stepKey;
   stepButtons.forEach((btn) => {
@@ -312,9 +415,23 @@ function setStep(stepKey) {
   });
 
   const isCut = stepKey === 'cut';
+  const isPaint = stepKey === 'paint';
+
   runnerManager.runnerGroup.visible = isCut;
   modelGroup.visible = !isCut;
 
+  if (isPaint) {
+    ensurePaintableModel(KIT_RX01);
+  }
+
+  if (paintPanel) {
+    paintPanel.classList.toggle('hidden', !isPaint);
+  }
+  if (!isPaint && brushPopover) {
+    brushPopover.classList.add('hidden');
+  }
+
+  paintManager.setEnabled(isPaint);
   renderBottomTray(KIT_RX01);
 }
 
@@ -340,9 +457,32 @@ const runnerManager = new RunnerManager(
   }
 );
 
+const paintManager = new PaintManager(
+  studio.scene,
+  studio.camera,
+  studio.renderer.domElement,
+  studio.controls,
+  state,
+  modelGroup,
+  {
+    onHistoryChange: ({ canUndo, canRedo }) => {
+      if (btnUndo) btnUndo.disabled = !canUndo;
+      if (btnRedo) btnRedo.disabled = !canRedo;
+    },
+    onAirbrush: (mesh, finish) => {
+      const name = mesh.userData?.subpartName || 'Subparte';
+      showToast(`${name} pintada (${finish.label})`);
+    }
+  }
+);
+
 runnerManager.loadKit(KIT_RX01);
 updateCounters(KIT_RX01);
 setTrayExpanded(false);
+renderPalette();
+updateBrushPreview();
+setPaintTool('brush');
+setPaintFinish('standard');
 setStep('cut');
 
 if (toggleTrayBtn) {
@@ -355,9 +495,81 @@ stepButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const step = btn.dataset.step;
     setStep(step);
-    showToast(step === 'cut' ? 'Etapa 1. Corte' : 'Etapa 2. Montagem');
+    const label = step === 'cut' ? '1. Corte' : step === 'assemble' ? '2. Montagem' : '3. Pintura';
+    showToast(`Etapa ${label}`);
   });
 });
+
+if (btnToolBrush) {
+  btnToolBrush.addEventListener('click', () => {
+    setPaintTool('brush');
+  });
+
+  const startHold = () => {
+    clearTimeout(brushHoldTimer);
+    brushHoldTimer = setTimeout(() => {
+      setPaintTool('brush');
+      if (brushPopover) brushPopover.classList.remove('hidden');
+    }, 380);
+  };
+
+  const cancelHold = () => {
+    clearTimeout(brushHoldTimer);
+  };
+
+  btnToolBrush.addEventListener('pointerdown', startHold);
+  btnToolBrush.addEventListener('pointerup', cancelHold);
+  btnToolBrush.addEventListener('pointerleave', cancelHold);
+  btnToolBrush.addEventListener('pointercancel', cancelHold);
+}
+
+if (btnToolAirbrush) {
+  btnToolAirbrush.addEventListener('click', () => {
+    setPaintTool('airbrush');
+  });
+}
+
+if (btnUndo) {
+  btnUndo.addEventListener('click', () => {
+    if (paintManager.undo()) showToast('Pintura desfeita');
+  });
+}
+
+if (btnRedo) {
+  btnRedo.addEventListener('click', () => {
+    if (paintManager.redo()) showToast('Pintura refeita');
+  });
+}
+
+finishButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setPaintFinish(btn.dataset.finish);
+  });
+});
+
+shapeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.brushShape = btn.dataset.shape;
+    shapeButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    updateBrushPreview();
+  });
+});
+
+if (brushSizeSlider) {
+  brushSizeSlider.addEventListener('input', () => {
+    state.brushSize = Number(brushSizeSlider.value);
+    updateBrushPreview();
+  });
+}
+
+if (paintPanel && brushPopover) {
+  document.addEventListener('pointerdown', (e) => {
+    if (brushPopover.classList.contains('hidden')) return;
+    if (!brushPopover.contains(e.target) && e.target !== btnToolBrush) {
+      brushPopover.classList.add('hidden');
+    }
+  });
+}
 
 if (resetCamBtn) {
   resetCamBtn.addEventListener('click', () => {
