@@ -55,7 +55,7 @@ const btnHideUi = document.getElementById('btn-hide-ui');
 const lampSelectorRow = document.getElementById('lamp-selector-row');
 const nudgeButtons = Array.from(document.querySelectorAll('.nudge-btn'));
 
-let currentKit = { ...KIT_RX01, code: 'RX-01', line: 'RX', pieceCount: 2, hasPrep: false };
+let currentKit = { ...KIT_RX01 };
 const cutOrder = [];
 let isTrayExpanded = false;
 let brushHoldTimer = null;
@@ -63,6 +63,14 @@ let brushHoldTimer = null;
 const modelGroup = new THREE.Group();
 modelGroup.name = 'AssembledModelGroup';
 modelGroup.visible = false;
+
+const guideGroup = new THREE.Group();
+guideGroup.name = 'AssemblyGuideGroup';
+guideGroup.visible = false;
+
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+let guideDownPos = null;
 
 let toastTimeout = null;
 
@@ -85,99 +93,204 @@ function setUiHidden(hidden) {
 }
 
 function getAllParts(kit) {
-  return (kit.runners || []).flatMap((r) => r.parts || []);
+  return (kit?.runners || []).flatMap((r) => r.parts || []);
 }
 
 function getKitTotalPieces(kit) {
   const runnerPartsCount = getAllParts(kit).length;
   if (runnerPartsCount > 0) return runnerPartsCount;
-  return Number.isFinite(kit.pieceCount) && kit.pieceCount > 0 ? kit.pieceCount : 2;
+  return Number.isFinite(kit?.pieceCount) && kit.pieceCount > 0 ? kit.pieceCount : 25;
 }
 
-function classifyPart(part) {
-  const raw = String(part.partCategory || part.category || part.partType || '').toLowerCase();
-  if (raw.includes('leg') || raw.includes('perna')) return 'leg';
-  if (raw.includes('torso') || raw.includes('chest') || raw.includes('tronco') || raw.includes('peitoral')) {
-    return 'torso';
-  }
-  const text = `${part.id || ''} ${part.name || ''}`.toLowerCase();
-  if (text.includes('perna') || text.includes('leg')) return 'leg';
-  if (text.includes('tronco') || text.includes('peitoral') || text.includes('torso') || text.includes('chest')) {
-    return 'torso';
-  }
-  return 'other';
+function isAssemblyComplete(kit) {
+  const total = getKitTotalPieces(kit);
+  return total > 0 && state.assembledParts.size >= total;
 }
 
-function createMountedPartMesh(partData) {
+function kitHasPreAssembly(kit) {
+  if (typeof kit?.hasPreAssembly === 'boolean') return kit.hasPreAssembly;
+  if (typeof kit?.hasPrep === 'boolean') return kit.hasPrep;
+  return false;
+}
+
+function getMountGroup(part) {
+  if (part?.mountOrderGroup) return part.mountOrderGroup;
+  const cat = String(part?.partCategory || '').toLowerCase();
+  if (cat === 'foot') return 'foot';
+  if (cat === 'leg' || cat === 'shin' || cat === 'thigh') return 'leg';
+  if (cat === 'waist') return 'waist';
+  if (cat === 'torso') return 'torso';
+  return 'extra';
+}
+
+function createPartGeometryGroup(partData, options = {}) {
+  const { isGuide = false } = options;
   const group = new THREE.Group();
-  const baseMat = new THREE.MeshStandardMaterial({
-    color: partData.color || '#94a3b8',
-    roughness: partData.roughness ?? 0.4,
-    metalness: partData.metalness ?? 0.1
-  });
 
-  if (partData.geometryType === 'chestPlate') {
-    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.34, 1.3), baseMat);
-    main.castShadow = true;
-    main.receiveShadow = true;
-    main.userData.subpartName = 'Base do Peitoral';
-    group.add(main);
+  const material = isGuide
+    ? new THREE.MeshStandardMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.45,
+        roughness: 0.25,
+        metalness: 0.05,
+        depthWrite: false
+      })
+    : new THREE.MeshStandardMaterial({
+        color: partData.color || '#94a3b8',
+        roughness: partData.roughness ?? 0.36,
+        metalness: partData.metalness ?? 0.1
+      });
 
-    const accentMat = new THREE.MeshStandardMaterial({
-      color: '#e2e8f0',
-      roughness: 0.35,
-      metalness: 0.1
-    });
-    const hatch = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.65), accentMat);
-    hatch.position.set(0, 0.21, 0.08);
-    hatch.castShadow = true;
-    hatch.userData.subpartName = 'Escotilha Central';
-    group.add(hatch);
+  const subparts = Array.isArray(partData.subparts) && partData.subparts.length > 0
+    ? partData.subparts
+    : [partData.name || 'Subparte'];
 
-    const ventMatL = new THREE.MeshStandardMaterial({
-      color: '#facc15',
-      roughness: 0.4,
-      metalness: 0.15
-    });
-    const ventL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMatL);
-    ventL.position.set(-0.48, 0.18, -0.18);
-    ventL.castShadow = true;
-    ventL.userData.subpartName = 'Abertura Esquerda';
-    group.add(ventL);
+  const subName = (idx, fallback) => isGuide ? partData.name : (subparts[idx] || fallback);
 
-    const ventMatR = new THREE.MeshStandardMaterial({
-      color: '#facc15',
-      roughness: 0.4,
-      metalness: 0.15
-    });
-    const ventR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.42), ventMatR);
-    ventR.position.set(0.48, 0.18, -0.18);
-    ventR.castShadow = true;
-    ventR.userData.subpartName = 'Abertura Direita';
-    group.add(ventR);
-  } else {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 0.95), baseMat);
-    base.castShadow = true;
-    base.receiveShadow = true;
-    base.userData.subpartName = 'Base da Viseira';
-    group.add(base);
+  const addMesh = (geom, pos, rot, name, customMat) => {
+    const m = new THREE.Mesh(geom, customMat || material);
+    if (pos) m.position.set(pos[0], pos[1], pos[2]);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    m.castShadow = !isGuide;
+    m.receiveShadow = !isGuide;
+    m.userData.subpartName = name;
+    m.userData.guidePartId = isGuide ? partData.id : null;
+    group.add(m);
+    return m;
+  };
 
-    const crestMat = new THREE.MeshStandardMaterial({
-      color: '#ef4444',
-      roughness: 0.35,
-      metalness: 0.1
-    });
-    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.55), crestMat);
-    crest.position.set(0, 0.18, 0);
-    crest.castShadow = true;
-    crest.userData.subpartName = 'Crista da Cabeça';
-    group.add(crest);
+  const accentMat = isGuide
+    ? material
+    : new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.1 });
+  const detailMat = isGuide
+    ? material
+    : new THREE.MeshStandardMaterial({ color: partData.color || '#38bdf8', roughness: 0.32, metalness: 0.18 });
+
+  switch (partData.geometryType) {
+    case 'foot': {
+      addMesh(new THREE.BoxGeometry(0.36, 0.12, 0.62), [0, 0, 0], null, subName(0, 'Solado'));
+      addMesh(new THREE.BoxGeometry(0.3, 0.14, 0.36), [0, 0.11, 0.1], null, subName(1, 'Peito do Pé'), accentMat);
+      break;
+    }
+    case 'shin': {
+      addMesh(new THREE.BoxGeometry(0.34, 0.56, 0.38), [0, 0, 0], null, subName(0, 'Canela'));
+      addMesh(new THREE.BoxGeometry(0.26, 0.16, 0.22), [0, 0.26, 0.18], null, subName(1, 'Joelho'), detailMat);
+      addMesh(new THREE.BoxGeometry(0.28, 0.42, 0.16), [0, -0.02, -0.18], null, subName(2, 'Panturrilha'));
+      break;
+    }
+    case 'thigh': {
+      addMesh(new THREE.BoxGeometry(0.32, 0.42, 0.34), [0, 0, 0], null, subName(0, 'Coxa'));
+      addMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 12), [0, 0.16, 0], [0, 0, Math.PI / 2], subName(1, 'Articulação'), accentMat);
+      break;
+    }
+    case 'waist': {
+      addMesh(new THREE.BoxGeometry(0.68, 0.24, 0.42), [0, 0, 0], null, subName(0, 'Bloco de Quadris'));
+      addMesh(new THREE.BoxGeometry(0.24, 0.18, 0.46), [0, 0.04, 0.02], null, subName(1, 'Cinto Central'), detailMat);
+      break;
+    }
+    case 'torsoMain': {
+      addMesh(new THREE.BoxGeometry(0.84, 0.54, 0.52), [0, 0, 0], null, subName(0, 'Núcleo do Tronco'));
+      addMesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), [0, 0.3, 0.05], null, subName(1, 'Gola Frontal'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.24, 0.18, 0.12), [0, -0.08, 0.26], null, subName(2, 'Tomada do Cockpit'), detailMat);
+      break;
+    }
+    case 'chestPlate': {
+      addMesh(new THREE.BoxGeometry(0.86, 0.32, 0.16), [0, 0, 0], null, subName(0, 'Armadura Peitoral'));
+      addMesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), [-0.26, 0.05, 0.08], null, subName(1, 'Entrada Esquerda'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.18, 0.14, 0.12), [0.26, 0.05, 0.08], null, subName(2, 'Entrada Direita'), accentMat);
+      break;
+    }
+    case 'skirtFront': {
+      addMesh(new THREE.BoxGeometry(0.32, 0.28, 0.08), [-0.18, 0, 0], null, subName(0, 'Placa Frontal Esq.'));
+      addMesh(new THREE.BoxGeometry(0.32, 0.28, 0.08), [0.18, 0, 0], null, subName(1, 'Placa Frontal Dir.'));
+      addMesh(new THREE.BoxGeometry(0.14, 0.24, 0.1), [0, 0.02, 0.01], null, subName(2, 'Faixa Central'), detailMat);
+      break;
+    }
+    case 'skirtSide': {
+      addMesh(new THREE.BoxGeometry(0.08, 0.28, 0.42), [0, 0, 0], null, subName(0, 'Aba Lateral'));
+      addMesh(new THREE.BoxGeometry(0.1, 0.1, 0.32), [0, -0.1, 0], null, subName(1, 'Reforço Inferior'), accentMat);
+      break;
+    }
+    case 'headMain': {
+      addMesh(new THREE.BoxGeometry(0.36, 0.34, 0.38), [0, 0, 0], null, subName(0, 'Capacete Frontal'));
+      addMesh(new THREE.BoxGeometry(0.4, 0.16, 0.24), [0, -0.06, 0.04], null, subName(1, 'Bochechas'), accentMat);
+      addMesh(new THREE.BoxGeometry(0.28, 0.24, 0.14), [0, 0.02, -0.18], null, subName(2, 'Nuca'), detailMat);
+      break;
+    }
+    case 'visor': {
+      addMesh(new THREE.BoxGeometry(0.32, 0.1, 0.08), [0, 0, 0], null, subName(0, 'Lente da Viseira'));
+      addMesh(new THREE.BoxGeometry(0.35, 0.04, 0.1), [0, 0.04, 0.01], null, subName(1, 'Moldura Sensor'), accentMat);
+      break;
+    }
+    case 'crest': {
+      addMesh(new THREE.BoxGeometry(0.1, 0.14, 0.24), [0, 0, 0], null, subName(0, 'Crista Central'));
+      addMesh(new THREE.BoxGeometry(0.04, 0.2, 0.06), [-0.14, 0.06, 0.08], [0, 0, 0.35], subName(1, 'Antena Esquerda'));
+      addMesh(new THREE.BoxGeometry(0.04, 0.2, 0.06), [0.14, 0.06, 0.08], [0, 0, -0.35], subName(2, 'Antena Direita'));
+      break;
+    }
+    case 'shoulder': {
+      addMesh(new THREE.BoxGeometry(0.38, 0.34, 0.42), [0, 0, 0], null, subName(0, 'Topo do Ombro'));
+      addMesh(new THREE.BoxGeometry(0.12, 0.26, 0.36), [0, -0.05, 0], null, subName(1, 'Lateral Externa'), accentMat);
+      break;
+    }
+    case 'bicep': {
+      addMesh(new THREE.BoxGeometry(0.24, 0.32, 0.24), [0, 0, 0], null, subName(0, 'Bíceps'));
+      addMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.26, 12), [0, -0.14, 0], [0, 0, Math.PI / 2], subName(1, 'Cotovelo'), accentMat);
+      break;
+    }
+    case 'forearm': {
+      addMesh(new THREE.BoxGeometry(0.26, 0.36, 0.26), [0, 0, 0], null, subName(0, 'Antebraço'));
+      addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 12), [0, -0.18, 0], [0, 0, Math.PI / 2], subName(1, 'Pulso'), detailMat);
+      break;
+    }
+    case 'hand': {
+      addMesh(new THREE.BoxGeometry(0.2, 0.18, 0.2), [0, 0, 0], null, subName(0, 'Palma'));
+      addMesh(new THREE.BoxGeometry(0.18, 0.12, 0.14), [0, -0.06, 0.08], null, subName(1, 'Dedos'), accentMat);
+      break;
+    }
+    case 'backpack': {
+      addMesh(new THREE.BoxGeometry(0.66, 0.42, 0.22), [0, 0, 0], null, subName(0, 'Corpo da Mochila'));
+      addMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 12), [-0.22, -0.12, -0.12], [0.35, 0, 0], subName(1, 'Propulsor Esquerdo'), detailMat);
+      addMesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 12), [0.22, -0.12, -0.12], [0.35, 0, 0], subName(2, 'Propulsor Direito'), detailMat);
+      break;
+    }
+    case 'weapon':
+    default: {
+      addMesh(new THREE.BoxGeometry(0.18, 0.24, 0.72), [0, 0, 0], null, subName(0, 'Corpo do Rifle'));
+      addMesh(new THREE.BoxGeometry(0.1, 0.1, 0.26), [0, 0.15, -0.04], null, subName(1, 'Mira Superior'), accentMat);
+      addMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.32, 10), [0, 0.02, 0.48], [Math.PI / 2, 0, 0], subName(2, 'Cano Compacto'), detailMat);
+      break;
+    }
   }
 
   return group;
 }
 
+function clearGuideMesh() {
+  state.pendingGuidePartId = null;
+  while (guideGroup.children.length > 0) {
+    guideGroup.remove(guideGroup.children[0]);
+  }
+  guideGroup.visible = false;
+}
+
+function showBlueGuideForPart(partData) {
+  clearGuideMesh();
+  if (!partData) return;
+  state.pendingGuidePartId = partData.id;
+  const guideMesh = createPartGeometryGroup(partData, { isGuide: true });
+  guideMesh.name = `guide-${partData.id}`;
+  const [mx, my, mz] = Array.isArray(partData.mountPos)
+    ? partData.mountPos
+    : [0, 1.2, 0.2];
+  guideMesh.position.set(mx, my, mz);
+  guideGroup.add(guideMesh);
+  guideGroup.visible = true;
+}
+
 function clearMountedModel() {
+  clearGuideMesh();
   while (modelGroup.children.length > 0) {
     modelGroup.remove(modelGroup.children[0]);
   }
@@ -186,40 +299,71 @@ function clearMountedModel() {
 
 function addPartToModel(partData) {
   if (!partData || modelGroup.getObjectByName(`mounted-${partData.id}`)) return;
-  const mesh = createMountedPartMesh(partData);
+  const mesh = createPartGeometryGroup(partData, { isGuide: false });
   mesh.name = `mounted-${partData.id}`;
   const [mx, my, mz] = Array.isArray(partData.mountPos)
     ? partData.mountPos
-    : [0, 1.35 + modelGroup.children.length * 0.45, 0.2];
+    : [0, 1.2, 0.2];
   mesh.position.set(mx, my, mz);
   modelGroup.add(mesh);
 }
 
-function ensureAssembledModel(kit) {
-  if (modelGroup.children.length > 0) return;
-  getAllParts(kit).forEach((part) => addPartToModel(part));
+function finalizePartMount(partData) {
+  if (!partData) return;
+  state.assembledParts.add(partData.id);
+  clearGuideMesh();
+  addPartToModel(partData);
+  updateCounters(currentKit);
+  renderStepBar(currentKit);
+  renderBottomTray(currentKit);
+  showToast(`Peça montada: ${partData.name}`);
 }
 
-function canMountPart(part, unmountedParts) {
-  const category = classifyPart(part);
-  if (category === 'leg') return true;
+function getBaseRequirementStatus(part, allParts) {
+  const group = getMountGroup(part);
+  if (group === 'foot') return { allowed: true, reason: 'Base estrutural inicial — toque para exibir guia azul' };
 
-  const hasRemainingLeg = unmountedParts.some((p) => classifyPart(p) === 'leg');
-  if (hasRemainingLeg) return false;
+  const hasUnmountedFoot = allParts.some(
+    (p) => getMountGroup(p) === 'foot' && !state.assembledParts.has(p.id)
+  );
+  if (hasUnmountedFoot) {
+    return { allowed: false, reason: 'Monte os pés primeiro (pés → pernas → cintura → tronco)' };
+  }
 
-  if (category === 'torso') return true;
+  if (group === 'leg') {
+    return { allowed: true, reason: 'Estrutura de pernas — toque para exibir guia azul' };
+  }
 
-  const hasRemainingTorso = unmountedParts.some((p) => classifyPart(p) === 'torso');
-  return !hasRemainingTorso;
-}
+  const hasUnmountedLeg = allParts.some(
+    (p) => getMountGroup(p) === 'leg' && !state.assembledParts.has(p.id)
+  );
+  if (hasUnmountedLeg) {
+    return { allowed: false, reason: 'Monte as pernas (canelas e coxas) antes da cintura e tronco' };
+  }
 
-function getMountLockReason(part, unmountedParts) {
-  const category = classifyPart(part);
-  const hasRemainingLeg = unmountedParts.some((p) => classifyPart(p) === 'leg');
-  if (category !== 'leg' && hasRemainingLeg) return 'Monte as pernas primeiro';
-  const hasRemainingTorso = unmountedParts.some((p) => classifyPart(p) === 'torso');
-  if (category === 'other' && hasRemainingTorso) return 'Monte o tronco antes das demais';
-  return 'Pronta para encaixar';
+  if (group === 'waist') {
+    return { allowed: true, reason: 'Base de cintura/quadris — toque para exibir guia azul' };
+  }
+
+  const hasUnmountedWaist = allParts.some(
+    (p) => getMountGroup(p) === 'waist' && !state.assembledParts.has(p.id)
+  );
+  if (hasUnmountedWaist) {
+    return { allowed: false, reason: 'Monte a cintura/quadris antes do tronco' };
+  }
+
+  if (group === 'torso') {
+    return { allowed: true, reason: 'Estrutura do tronco — toque para exibir guia azul' };
+  }
+
+  const hasUnmountedTorso = allParts.some(
+    (p) => getMountGroup(p) === 'torso' && !state.assembledParts.has(p.id)
+  );
+  if (hasUnmountedTorso) {
+    return { allowed: false, reason: 'Conclua o tronco principal antes das peças livres' };
+  }
+
+  return { allowed: true, reason: 'Base concluída — ordem livre para montar' };
 }
 
 function getSortedMountableParts(allParts) {
@@ -230,11 +374,11 @@ function getSortedMountableParts(allParts) {
     (p) => state.detachedParts.has(p.id) && !state.assembledParts.has(p.id)
   );
 
-  const priorityRank = { leg: 0, torso: 1, other: 2 };
+  const rank = { foot: 0, leg: 1, waist: 2, torso: 3, extra: 4 };
 
   return remaining.sort((a, b) => {
-    const rankDiff = priorityRank[classifyPart(a)] - priorityRank[classifyPart(b)];
-    if (rankDiff !== 0) return rankDiff;
+    const diff = (rank[getMountGroup(a)] ?? 4) - (rank[getMountGroup(b)] ?? 4);
+    if (diff !== 0) return diff;
     const idxA = cutIndexMap.has(a.id) ? cutIndexMap.get(a.id) : Number.MAX_SAFE_INTEGER;
     const idxB = cutIndexMap.has(b.id) ? cutIndexMap.get(b.id) : Number.MAX_SAFE_INTEGER;
     return idxA - idxB;
@@ -260,15 +404,17 @@ function updateCounters(kit) {
 }
 
 function getStepsForKit(kit) {
+  const hasPrep = kitHasPreAssembly(kit);
+  const completedAll = isAssemblyComplete(kit);
+
   const rawSteps = [
-    { key: 'cut', labelBase: 'Corte', requiresPrep: false },
-    { key: 'pre_assembly', labelBase: 'Pré-montagem', requiresPrep: true },
-    { key: 'assemble', labelBase: 'Montagem', requiresPrep: false },
-    { key: 'paint', labelBase: 'Pintura', requiresPrep: false },
-    { key: 'inspect', labelBase: 'Inspeção', requiresPrep: false }
+    { key: 'cut', labelBase: 'Corte', requiresPrep: false, locked: false },
+    { key: 'pre_assembly', labelBase: 'Pré-montagem', requiresPrep: true, locked: false },
+    { key: 'assemble', labelBase: 'Montagem', requiresPrep: false, locked: false },
+    { key: 'paint', labelBase: 'Pintura', requiresPrep: false, locked: !completedAll },
+    { key: 'inspect', labelBase: 'Inspeção', requiresPrep: false, locked: !completedAll }
   ];
 
-  const hasPrep = Boolean(kit && kit.hasPrep);
   return rawSteps
     .filter((st) => !st.requiresPrep || hasPrep)
     .map((st, idx) => ({
@@ -282,17 +428,24 @@ function renderStepBar(kit) {
   stepBarEl.innerHTML = '';
 
   const steps = getStepsForKit(kit);
-  if (!steps.some((s) => s.key === state.currentStep)) {
+  const currentValid = steps.find((s) => s.key === state.currentStep && !s.locked);
+  if (!currentValid) {
     state.currentStep = steps[0].key;
   }
 
   steps.forEach((step) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'step-btn' + (state.currentStep === step.key ? ' active' : '');
+    const isActive = state.currentStep === step.key;
+    btn.className = 'step-btn' + (isActive ? ' active' : '') + (step.locked ? ' locked' : '');
     btn.dataset.step = step.key;
     btn.textContent = step.label;
+    btn.disabled = Boolean(step.locked);
     btn.addEventListener('click', () => {
+      if (step.locked) {
+        showToast('Conclua toda a montagem antes de acessar Pintura e Inspeção.');
+        return;
+      }
       setStep(step.key);
       showToast(`Etapa ${step.label}`);
     });
@@ -369,7 +522,7 @@ function renderBottomTray(kit) {
     if (mountable.length === 0) {
       bottomTrayEmpty.textContent =
         state.detachedParts.size === 0
-          ? 'Corte peças na etapa de Corte para avançar.'
+          ? 'Nenhuma peça cortada para montar ainda. Você pode cortar peças na etapa Corte.'
           : 'Todas as peças cortadas já foram montadas!';
       bottomTrayEmpty.classList.remove('hidden');
       return;
@@ -377,11 +530,11 @@ function renderBottomTray(kit) {
 
     bottomTrayEmpty.classList.add('hidden');
     mountable.forEach((part) => {
-      const allowed = canMountPart(part, mountable);
-      const reason = getMountLockReason(part, mountable);
+      const { allowed, reason } = getBaseRequirementStatus(part, allParts);
+      const isGuideActive = state.pendingGuidePartId === part.id;
 
       const li = document.createElement('li');
-      li.className = 'tray-item';
+      li.className = 'tray-item' + (isGuideActive ? ' guide-active' : '');
 
       const info = document.createElement('div');
       info.className = 'tray-item-info';
@@ -399,26 +552,28 @@ function renderBottomTray(kit) {
 
       const hintEl = document.createElement('span');
       hintEl.className = 'tray-item-hint';
-      hintEl.textContent = reason;
+      hintEl.textContent = isGuideActive
+        ? 'Guia azul exibida na cena — toque na guia azul para encaixar'
+        : reason;
 
       textWrap.append(nameEl, hintEl);
       info.append(swatch, textWrap);
 
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `tray-action-btn ${allowed ? 'mount-ready' : 'mount-locked'}`;
-      btn.textContent = 'Montar';
+      btn.className = `tray-action-btn ${
+        !allowed ? 'mount-locked' : isGuideActive ? 'guide-selected' : 'mount-ready'
+      }`;
+      btn.textContent = isGuideActive ? 'Guia Azul' : 'Guia';
       btn.disabled = !allowed;
       btn.addEventListener('click', () => {
         if (!allowed) {
           showToast(reason);
           return;
         }
-        state.assembledParts.add(part.id);
-        addPartToModel(part);
-        updateCounters(kit);
+        showBlueGuideForPart(part);
         renderBottomTray(kit);
-        showToast(`Peça montada: ${part.name}`);
+        showToast(`Guia azul exibida para ${part.name}. Toque na guia na cena.`);
       });
 
       li.append(info, btn);
@@ -549,24 +704,38 @@ function syncInspectionButtons() {
 }
 
 function setStep(stepKey) {
-  const validSteps = getStepsForKit(currentKit).map((s) => s.key);
-  const nextStep = validSteps.includes(stepKey) ? stepKey : validSteps[0];
+  const steps = getStepsForKit(currentKit);
+  const target = steps.find((s) => s.key === stepKey);
 
-  state.currentStep = nextStep;
+  if (!target || target.locked) {
+    if (target && target.locked) {
+      showToast('Conclua toda a montagem antes de acessar Pintura e Inspeção.');
+    }
+    state.currentStep = steps[0].key;
+  } else {
+    state.currentStep = target.key;
+  }
+
+  const nextStep = state.currentStep;
   renderStepBar(currentKit);
 
   const isCut = nextStep === 'cut';
+  const isAssembleStep = nextStep === 'assemble' || nextStep === 'pre_assembly';
   const isPaint = nextStep === 'paint';
   const isInspect = nextStep === 'inspect';
 
   if (runnerManager && runnerManager.runnerGroup) {
     runnerManager.runnerGroup.visible = isCut;
   }
-  modelGroup.visible = !isCut;
 
-  if (isPaint || isInspect) {
-    ensureAssembledModel(currentKit);
+  if (!isAssembleStep) {
+    clearGuideMesh();
+  } else {
+    guideGroup.visible = guideGroup.children.length > 0;
   }
+
+  // Nunca exibe o robô pronto antes de ter peças montadas; mostra apenas o que foi montado.
+  modelGroup.visible = !isCut && modelGroup.children.length > 0;
 
   if (paintPanel) {
     paintPanel.classList.toggle('hidden', !isPaint);
@@ -598,12 +767,12 @@ function setStep(stepKey) {
 }
 
 function updateHudKitHeader(kit) {
-  const firstRunnerLabel = kit.runners?.[0]?.label || 'A';
+  const firstRunnerTag = kit.runners?.[0]?.tag || kit.runners?.[0]?.label || 'RX-M1';
   const totalPieces = getKitTotalPieces(kit);
   if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
   if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
   if (hudKitSubEl) {
-    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${firstRunnerLabel}`;
+    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${firstRunnerTag}`;
   }
 }
 
@@ -625,7 +794,7 @@ function openKitInWorkbench(kitId) {
   state.activeKitId = kit.id;
   state.viewMode = 'workbench';
 
-  resetKitSessionState(kit.hasPrep);
+  resetKitSessionState(kitHasPreAssembly(kit));
   cutOrder.length = 0;
   clearMountedModel();
 
@@ -672,6 +841,7 @@ function showLibrary() {
   state.viewMode = 'library';
   state.turntableSpinning = false;
   state.naturalLightEnabled = true;
+  clearGuideMesh();
 
   if (studio && typeof studio.setNaturalLightEnabled === 'function') {
     studio.setNaturalLightEnabled(true);
@@ -799,9 +969,10 @@ function renderLibraryRows() {
     rangePill.className = 'line-range-pill';
     rangePill.textContent = line.rangeLabel;
 
+    const prepVal = typeof line.hasPreAssembly === 'boolean' ? line.hasPreAssembly : Boolean(line.hasPrep);
     const prepPill = document.createElement('span');
     prepPill.className = 'line-prep-pill';
-    prepPill.textContent = line.hasPrep ? 'Com pré-montagem' : 'Sem pré-montagem';
+    prepPill.textContent = prepVal ? 'Com pré-montagem' : 'Sem pré-montagem';
 
     top.append(h2, rangePill, prepPill);
 
@@ -832,6 +1003,7 @@ resetState();
 const studio = createStudio(container);
 if (studio && studio.scene) {
   studio.scene.add(modelGroup);
+  studio.scene.add(guideGroup);
 }
 
 const runnerManager = new RunnerManager(
@@ -881,6 +1053,42 @@ const inspectionManager = new InspectionManager(
     onChange: renderInspectionLampsUi
   }
 );
+
+const domElement = studio?.renderer?.domElement;
+if (domElement) {
+  domElement.addEventListener('pointerdown', (e) => {
+    if (state.viewMode !== 'workbench') return;
+    if (state.currentStep !== 'assemble' && state.currentStep !== 'pre_assembly') return;
+    if (!guideGroup.visible || guideGroup.children.length === 0) return;
+    guideDownPos = { x: e.clientX, y: e.clientY };
+  });
+
+  domElement.addEventListener('pointerup', (e) => {
+    if (!guideDownPos) return;
+    const dx = e.clientX - guideDownPos.x;
+    const dy = e.clientY - guideDownPos.y;
+    guideDownPos = null;
+    if (Math.hypot(dx, dy) > 8) return;
+
+    if (state.viewMode !== 'workbench') return;
+    if (state.currentStep !== 'assemble' && state.currentStep !== 'pre_assembly') return;
+    if (!guideGroup.visible || guideGroup.children.length === 0) return;
+
+    const rect = domElement.getBoundingClientRect();
+    pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointerNdc, studio.camera);
+    const hits = raycaster.intersectObjects(guideGroup.children, true);
+    if (hits.length > 0) {
+      const guidePartId = hits[0].object?.userData?.guidePartId || state.pendingGuidePartId;
+      const partData = getAllParts(currentKit).find((p) => p.id === guidePartId);
+      if (partData) {
+        finalizePartMount(partData);
+      }
+    }
+  });
+}
 
 renderLibraryRows();
 showLibrary();
