@@ -54,9 +54,9 @@ const KIT_LINES = [
 ];
 
 const KITS = [
-  { ...KIT_RX01, lineCode: 'RX', difficulty: 'Básico' },
-  { ...KIT_MG02, lineCode: 'MG', difficulty: 'Intermediário' },
-  { ...KIT_HV01, lineCode: 'HV', difficulty: 'Avançado' }
+  { ...KIT_RX01, lineCode: 'RX', difficulty: 'Básico', hasBoxArt: false },
+  { ...KIT_MG02, lineCode: 'MG', difficulty: 'Intermediário', hasBoxArt: false },
+  { ...KIT_HV01, lineCode: 'HV', difficulty: 'Avançado', hasBoxArt: true }
 ];
 
 let currentKit = KITS[0];
@@ -629,22 +629,34 @@ function createKitCardElement(kit) {
   const displayedPartCount = kit.partCount || interactivePartCount;
   const runnerCount = kit.runners.length;
   const prepLabel = kit.hasPrep ? 'Com Pré-Montagem' : 'Sem Pré-Montagem';
+  const shouldLoadImg = Boolean(kit.hasBoxArt);
+
+  const coverHtml = shouldLoadImg
+    ? `
+      <img
+        class="kit-cover-img"
+        src="img/boxes/${kit.id}.png"
+        alt="Capa do kit ${kit.name}"
+        loading="lazy"
+      />
+      <div class="kit-cover-fallback" aria-hidden="true">
+        <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
+        <span class="kit-cover-sub">${kit.name}</span>
+      </div>
+    `
+    : `
+      <div class="kit-cover-fallback" aria-hidden="true">
+        <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
+        <span class="kit-cover-sub">${kit.name}</span>
+      </div>
+    `;
 
   const card = document.createElement('article');
   card.className = 'kit-card';
   card.innerHTML = `
     <div class="kit-card-body">
       <div class="kit-cover-box">
-        <img
-          class="kit-cover-img"
-          src="img/boxes/${kit.id}.png"
-          alt="Capa do kit ${kit.name}"
-          loading="lazy"
-        />
-        <div class="kit-cover-fallback" aria-hidden="true">
-          <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
-          <span class="kit-cover-sub">${kit.name}</span>
-        </div>
+        ${coverHtml}
       </div>
 
       <div class="kit-card-top">
@@ -659,10 +671,14 @@ function createKitCardElement(kit) {
     <button type="button" class="kit-open-btn">Abrir na Bancada</button>
   `;
 
-  const imgEl = card.querySelector('.kit-cover-img');
-  imgEl.addEventListener('error', () => {
-    imgEl.classList.add('is-fallback');
-  });
+  if (shouldLoadImg) {
+    const imgEl = card.querySelector('.kit-cover-img');
+    if (imgEl) {
+      imgEl.addEventListener('error', () => {
+        imgEl.classList.add('is-fallback');
+      });
+    }
+  }
 
   card.querySelector('.kit-open-btn').addEventListener('click', () => {
     loadKitIntoStudio(kit);
