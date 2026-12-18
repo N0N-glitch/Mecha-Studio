@@ -220,6 +220,26 @@ export class RunnerManager {
     return group;
   }
 
+  _createSprueGateRod(startVec, endVec, gateMat) {
+    const dir = new THREE.Vector3().subVectors(endVec, startVec);
+    const len = Math.max(dir.length(), 0.24);
+    const barGeo = new THREE.BoxGeometry(0.13, 0.12, len);
+    const gMesh = new THREE.Mesh(barGeo, gateMat.clone());
+
+    const mid = new THREE.Vector3().addVectors(startVec, endVec).multiplyScalar(0.5);
+    mid.y = Math.max(mid.y, 0.19);
+    gMesh.position.copy(mid);
+
+    const lookTarget = new THREE.Vector3(endVec.x, mid.y, endVec.z);
+    if (lookTarget.distanceToSquared(new THREE.Vector3(startVec.x, mid.y, startVec.z)) > 1e-6) {
+      gMesh.lookAt(lookTarget);
+    }
+
+    gMesh.castShadow = true;
+    gMesh.receiveShadow = true;
+    return gMesh;
+  }
+
   _buildSingleRunner(runnerData, runnerIndex) {
     const singleGroup = new THREE.Group();
     singleGroup.name = `runner-sheet-${runnerData.id}`;
@@ -274,13 +294,12 @@ export class RunnerManager {
 
     singleGroup.add(topBar, botBar, leftBar, rightBar, midDivider);
 
-    const gateGeo = new THREE.SphereGeometry(0.14, 14, 14);
     const gateMat = new THREE.MeshStandardMaterial({
       color: '#f97316',
       emissive: '#ea580c',
-      emissiveIntensity: 0.35,
-      roughness: 0.3,
-      metalness: 0.1
+      emissiveIntensity: 0.28,
+      roughness: 0.32,
+      metalness: 0.12
     });
 
     const parts = runnerData.parts || [];
@@ -293,11 +312,12 @@ export class RunnerManager {
 
       const gates = partData.gates || [];
       gates.forEach((gateData) => {
-        const gMesh = new THREE.Mesh(gateGeo, gateMat.clone());
-        const [sx, sy, sz] = Array.isArray(gateData.start) ? gateData.start : [0, 0.2, 0];
+        const [sx, sy, sz] = Array.isArray(gateData.start) ? gateData.start : [0, 0.19, 0];
         const [ex, ey, ez] = Array.isArray(gateData.end) ? gateData.end : [sx, sy, sz];
-        gMesh.position.set((sx + ex) / 2, Math.max(sy, ey, 0.22), (sz + ez) / 2);
+        const startVec = new THREE.Vector3(sx, sy, sz);
+        const endVec = new THREE.Vector3(ex, ey, ez);
 
+        const gMesh = this._createSprueGateRod(startVec, endVec, gateMat);
         const isCut = this.state.cutGates.has(gateData.id);
         gMesh.visible = !isCut && !isDetached;
         gMesh.userData = {
