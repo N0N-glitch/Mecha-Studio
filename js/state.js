@@ -9,7 +9,10 @@ export const state = {
   paintFinish: 'standard',  // 'standard' | 'matte' | 'glossy' | 'metallic'
   paintColor: '#2563eb',
   brushShape: 'circle',     // 'circle' | 'square' | 'triangle'
-  brushSize: 18
+  brushSize: 18,
+  naturalLightEnabled: true,
+  turntableSpinning: false,
+  uiHidden: false
 };
 
 export function resetState() {
@@ -24,4 +27,7 @@ export function resetState() {
   state.paintColor = '#2563eb';
   state.brushShape = 'circle';
   state.brushSize = 18;
+  state.naturalLightEnabled = true;
+  state.turntableSpinning = false;
+  state.uiHidden = false;
 }
