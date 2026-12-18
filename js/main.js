@@ -7,8 +7,57 @@ import { AssemblyManager } from './assembly.js';
 import { PaintingManager, PAINT_COLORS, PAINT_FINISHES } from './painting.js';
 import { ShowcaseManager } from './showcase.js';
 
-const KITS = [KIT_RX01, KIT_MG02];
-let currentKit = KIT_RX01;
+const KIT_LINES = [
+  {
+    code: 'RX',
+    name: 'Linha RX',
+    level: 'Básico / Inicial',
+    description: 'Entrada simples e direta, sem pré-montagem.',
+    placeholderLabel: 'Em breve • Linha RX'
+  },
+  {
+    code: 'MG',
+    name: 'Linha MG',
+    level: 'Básico → Intermediário',
+    description: 'Múltiplas cartelas e pré-montagem por subpeças.',
+    placeholderLabel: 'Em breve • Linha MG'
+  },
+  {
+    code: 'MK',
+    name: 'Linha MK (Mark)',
+    level: 'Intermediário / Evolução de Protótipo',
+    description: 'Evoluções experimentais com maior refinamento mecânico.',
+    placeholderLabel: 'Em breve • Protótipos MK'
+  },
+  {
+    code: 'HV',
+    name: 'Linha HV (Heavy)',
+    level: 'Avançado / Unidades Pesadas',
+    description: 'Blindagem reforçada, módulos densos e alta presença.',
+    placeholderLabel: 'Em breve • Pesados HV'
+  },
+  {
+    code: 'SP',
+    name: 'Linha SP (Special Ops)',
+    level: 'Muito Avançado / Especializado',
+    description: 'Configurações táticas especializadas e conjuntos extras.',
+    placeholderLabel: 'Em breve • Special Ops SP'
+  },
+  {
+    code: 'TITAN',
+    name: 'Linha TITAN',
+    level: 'Extremo / Topo de Linha',
+    description: 'Máxima complexidade estrutural, submontagens e detalhes.',
+    placeholderLabel: 'Em breve • Classe TITAN'
+  }
+];
+
+const KITS = [
+  { ...KIT_RX01, lineCode: 'RX', difficulty: 'Básico' },
+  { ...KIT_MG02, lineCode: 'MG', difficulty: 'Intermediário' }
+];
+
+let currentKit = KITS[0];
 let isTopPanelCollapsed = false;
 
 const libraryScreen = document.getElementById('library-screen');
@@ -573,26 +622,109 @@ function openLibrary() {
   syncTopCollapseState();
 }
 
+function createKitCardElement(kit) {
+  const partCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+  const runnerCount = kit.runners.length;
+  const prepLabel = kit.hasPrep ? 'Com Pré-Montagem' : 'Sem Pré-Montagem';
+
+  const card = document.createElement('article');
+  card.className = 'kit-card';
+  card.innerHTML = `
+    <div class="kit-card-body">
+      <div class="kit-cover-box">
+        <img
+          class="kit-cover-img"
+          src="img/boxes/${kit.id}.png"
+          alt="Capa do kit ${kit.name}"
+          loading="lazy"
+        />
+        <div class="kit-cover-fallback" aria-hidden="true">
+          <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
+          <span class="kit-cover-sub">${kit.name}</span>
+        </div>
+      </div>
+
+      <div class="kit-card-top">
+        <span class="kit-line-tag">LINHA ${kit.lineCode}</span>
+        <span class="kit-tier-tag ${kit.tier === 'advanced' ? 'advanced' : ''}">${kit.difficulty}</span>
+      </div>
+
+      <h3>${kit.name}</h3>
+      <p>${kit.summary}</p>
+      <div class="kit-meta">${prepLabel} • ${runnerCount} cartela(s) • ${partCount} peças</div>
+    </div>
+    <button type="button" class="kit-open-btn">Abrir na Bancada</button>
+  `;
+
+  const imgEl = card.querySelector('.kit-cover-img');
+  imgEl.addEventListener('error', () => {
+    imgEl.classList.add('is-fallback');
+  });
+
+  card.querySelector('.kit-open-btn').addEventListener('click', () => {
+    loadKitIntoStudio(kit);
+  });
+
+  return card;
+}
+
+function createSoonSlotElement(line) {
+  const card = document.createElement('article');
+  card.className = 'kit-card kit-card--soon';
+  card.innerHTML = `
+    <div class="kit-card-body">
+      <div class="kit-cover-box kit-cover-box--soon">
+        <div class="kit-cover-fallback" aria-hidden="true">
+          <span class="kit-cover-code">${line.code}</span>
+          <span class="kit-cover-sub">${line.level}</span>
+        </div>
+      </div>
+
+      <div class="kit-card-top">
+        <span class="kit-line-tag">LINHA ${line.code}</span>
+        <span class="kit-soon-badge">EM BREVE</span>
+      </div>
+
+      <h3>${line.placeholderLabel}</h3>
+      <p>${line.description}</p>
+      <div class="kit-meta">Slot reservado na prateleira</div>
+    </div>
+    <span class="kit-soon-pill">Disponível em breve</span>
+  `;
+  return card;
+}
+
 function renderKitCatalog() {
   kitCatalogEl.innerHTML = '';
-  KITS.forEach((kit) => {
-    const partCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
-    const runnerCount = kit.runners.length;
-    const card = document.createElement('article');
-    card.className = 'kit-card';
-    card.innerHTML = `
-      <div>
-        <span class="kit-tier-tag ${kit.tier === 'advanced' ? 'advanced' : ''}">${kit.badge}</span>
-        <h3>${kit.name}</h3>
-        <p>${kit.summary}</p>
-        <div class="kit-meta">${runnerCount} cartela(s) • ${partCount} peças</div>
+
+  KIT_LINES.forEach((line) => {
+    const lineKits = KITS.filter((k) => k.lineCode === line.code);
+
+    const section = document.createElement('section');
+    section.className = 'shelf-section';
+    section.setAttribute('aria-label', `${line.name} — ${line.level}`);
+
+    section.innerHTML = `
+      <div class="shelf-header">
+        <div class="shelf-title-wrap">
+          <span class="shelf-code">${line.code}</span>
+          <h3 class="shelf-title">${line.name} • ${line.level}</h3>
+        </div>
+        <p class="shelf-desc">${line.description}</p>
       </div>
-      <button type="button" class="kit-open-btn">Abrir Kit na Bancada</button>
+      <div class="shelf-track"></div>
     `;
-    card.querySelector('.kit-open-btn').addEventListener('click', () => {
-      loadKitIntoStudio(kit);
-    });
-    kitCatalogEl.appendChild(card);
+
+    const track = section.querySelector('.shelf-track');
+    if (lineKits.length > 0) {
+      lineKits.forEach((kit) => {
+        track.appendChild(createKitCardElement(kit));
+      });
+    } else {
+      track.appendChild(createSoonSlotElement(line));
+    }
+
+    kitCatalogEl.appendChild(section);
   });
 }
 
