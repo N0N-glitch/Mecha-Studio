@@ -16,16 +16,35 @@
   </script>
 </head>
 <body>
+  <!-- Biblioteca de Kits Estilo Netflix -->
+  <main id="kit-library-view" class="library-view" aria-label="Biblioteca de Kits">
+    <header class="library-header">
+      <div class="library-brand">
+        <span class="kit-badge">MECHA</span>
+        <div>
+          <h1>Biblioteca de Kits</h1>
+          <p class="library-subtitle">Escolha um kit para abrir na bancada</p>
+        </div>
+      </div>
+    </header>
+
+    <div id="library-rows" class="library-rows"></div>
+  </main>
+
+  <!-- Bancada 3D -->
   <div id="canvas-container"></div>
 
-  <header class="hud-top">
+  <header id="workbench-hud" class="hud-top hidden">
     <div class="hud-panel">
       <div class="hud-row-top">
         <div class="kit-identity">
-          <span class="kit-badge">RX-01</span>
+          <button id="btn-back-library" type="button" class="back-lib-btn" title="Voltar para a biblioteca">
+            ← Kits
+          </button>
+          <span id="hud-kit-badge" class="kit-badge">RX-01</span>
           <div class="kit-title-wrap">
-            <h1>RX-01 Vanguard</h1>
-            <span class="kit-sub">Cartela A</span>
+            <h1 id="hud-kit-title">RX-01 Vanguard</h1>
+            <span id="hud-kit-sub" class="kit-sub">Linha RX • Cartela A</span>
           </div>
         </div>
 
@@ -38,17 +57,12 @@
         </div>
       </div>
 
-      <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio">
-        <button type="button" class="step-btn active" data-step="cut">1. Corte</button>
-        <button type="button" class="step-btn" data-step="assemble">2. Montagem</button>
-        <button type="button" class="step-btn" data-step="paint">3. Pintura</button>
-        <button type="button" class="step-btn" data-step="inspect">4. Inspeção</button>
-      </nav>
+      <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio"></nav>
     </div>
   </header>
 
   <!-- Painel Inferior de Corte / Montagem -->
-  <section id="bottom-tray-panel" class="bottom-tray collapsed" aria-label="Painel inferior de peças">
+  <section id="bottom-tray-panel" class="bottom-tray collapsed hidden" aria-label="Painel inferior de peças">
     <div class="bottom-tray-header">
       <h2 id="bottom-tray-title">Peças Cortadas</h2>
       <button id="btn-toggle-tray" type="button" class="tray-toggle-btn" aria-expanded="false" aria-label="Expandir painel">
