@@ -35,7 +35,7 @@
   <div id="canvas-container"></div>
 
   <header id="workbench-hud" class="hud-top hidden">
-    <div class="hud-panel">
+    <div id="hud-panel" class="hud-panel">
       <div class="hud-row-top">
         <div class="kit-identity">
           <button id="btn-back-library" type="button" class="back-lib-btn" title="Voltar para a biblioteca">
@@ -54,8 +54,13 @@
           <button id="btn-reset-camera" type="button" class="cam-btn" title="Centralizar câmera">
             ↺ Câmera
           </button>
+          <button id="btn-toggle-hud" type="button" class="hud-min-btn" aria-expanded="true" aria-label="Minimizar painel superior" title="Minimizar / Expandir painel">
+            -
+          </button>
         </div>
       </div>
+
+      <div id="runner-selector-bar" class="runner-selector-bar hidden" aria-label="Seletor de cartelas"></div>
 
       <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio"></nav>
     </div>
