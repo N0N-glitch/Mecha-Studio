@@ -1,6 +1,10 @@
 export const KIT_RX01 = {
   id: 'rx-01',
+  code: 'RX-01',
   name: 'RX-01 Vanguard',
+  line: 'RX',
+  pieceCount: 38,
+  hasPrep: false,
   runners: [
     {
       id: 'runner-a',
