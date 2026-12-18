@@ -291,12 +291,12 @@ body.ui-hidden .toast {
   width: 100%;
   max-width: 960px;
   pointer-events: auto;
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 16px;
   padding: 12px;
-  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.28);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.34);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -318,21 +318,27 @@ body.ui-hidden .toast {
 }
 
 .back-lib-btn {
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(30, 41, 59, 0.95);
-  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(30, 41, 59, 0.82);
+  color: #e2e8f0;
   font-size: 12px;
   font-weight: 700;
-  padding: 5px 9px;
-  border-radius: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .back-lib-btn:hover {
-  background: #0d9488;
-  border-color: #14b8a6;
+  background: rgba(51, 65, 85, 0.95);
+  border-color: rgba(94, 234, 212, 0.5);
+  color: #ffffff;
 }
 
 .kit-badge {
@@ -412,26 +418,39 @@ body.ui-hidden .toast {
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(2, 6, 23, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  width: 100%;
+  min-height: 42px;
+  background: rgba(2, 6, 23, 0.62);
+  border: 1px solid rgba(148, 163, 184, 0.2);
   border-radius: 12px;
   padding: 5px;
   overflow-x: auto;
-  scrollbar-width: none;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
 }
 
 .step-bar::-webkit-scrollbar {
-  display: none;
+  height: 4px;
+}
+
+.step-bar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
 }
 
 .step-btn {
   flex: 1 0 auto;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: none;
   background: transparent;
   color: #cbd5e1;
   font-size: 12.5px;
   font-weight: 600;
-  padding: 8px 12px;
+  padding: 7px 12px;
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
@@ -439,7 +458,7 @@ body.ui-hidden .toast {
 }
 
 .step-btn:hover:not(:disabled) {
-  background: rgba(51, 65, 85, 0.65);
+  background: rgba(51, 65, 85, 0.72);
   color: #ffffff;
 }
 
@@ -1029,7 +1048,7 @@ body.ui-hidden .toast {
 /* Toast */
 .toast {
   position: fixed;
-  top: 120px;
+  top: 124px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(15, 23, 42, 0.95);
@@ -1073,6 +1092,11 @@ body.ui-hidden .toast {
     border-radius: 14px;
   }
 
+  .back-lib-btn {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+
   .kit-badge {
     font-size: 11px;
     padding: 4px 7px;
@@ -1092,9 +1116,16 @@ body.ui-hidden .toast {
     padding: 5px 8px;
   }
 
+  .step-bar {
+    min-height: 40px;
+    padding: 4px;
+    gap: 5px;
+  }
+
   .step-btn {
     font-size: 11.5px;
-    padding: 7px 9px;
+    padding: 6px 9px;
+    min-height: 30px;
   }
 
   .bottom-tray,
