@@ -1,54 +1,20 @@
-import * as THREE from 'three';
 import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { RunnerManager } from './runners.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
 
-const STEP_META = {
-  montar: {
-    label: '1. Montar',
-    tag: 'PRÉ-MONTAGEM',
-    title: '1. Montar (Pré-montagem)',
-    desc: 'Etapa estrutural de pré-montagem na interface (não aplicável ao RX-01 nesta base).'
-  },
-  cortar: {
-    label: '2. Cortar',
-    tag: 'CARTELAS / PINOS',
-    title: '2. Cortar',
-    desc: 'Destaque as peças da cartela clicando ou tocando nos pinos laranja.'
-  },
-  encaixar: {
-    label: '3. Encaixar',
-    tag: 'ESTRUTURA UI',
-    title: '3. Encaixar (Montagem)',
-    desc: 'Visualização de estado da etapa de encaixe das peças (placeholder de UI).'
-  },
-  pintar: {
-    label: '4. Pintar',
-    tag: 'ESTRUTURA UI',
-    title: '4. Pintar',
-    desc: 'Visualização de estado da etapa de pintura (placeholder de UI).'
-  },
-  inspecao: {
-    label: '5. Inspeção',
-    tag: 'ESTRUTURA UI',
-    title: '5. Inspeção',
-    desc: 'Visualização de estado da etapa de inspeção (placeholder de UI).'
-  }
-};
+const BASE_STEPS = [
+  { key: 'corte', baseLabel: 'Corte', requiresPrep: false },
+  { key: 'pre_montagem', baseLabel: 'Pré-montagem', requiresPrep: true },
+  { key: 'montagem', baseLabel: 'Montagem', requiresPrep: false },
+  { key: 'pintura', baseLabel: 'Pintura', requiresPrep: false },
+  { key: 'inspecao', baseLabel: 'Inspeção', requiresPrep: false }
+];
 
 const container = document.getElementById('canvas-container');
+const stepBarEl = document.getElementById('step-bar');
 const cutCountEl = document.getElementById('cut-count');
 const totalCountEl = document.getElementById('total-count');
-const partsTrayEl = document.getElementById('parts-tray');
-const trayPanelEl = document.getElementById('tray-panel');
-const stagePlaceholderEl = document.getElementById('stage-placeholder');
-const stageTagEl = document.getElementById('stage-placeholder-tag');
-const stageTitleEl = document.getElementById('stage-placeholder-title');
-const stageDescEl = document.getElementById('stage-placeholder-desc');
-const toolLabelEl = document.getElementById('tool-label');
-const stepButtons = Array.from(document.querySelectorAll('.step-btn'));
-const orbitCamBtn = document.getElementById('btn-orbit-camera');
 const resetCamBtn = document.getElementById('btn-reset-camera');
 const toastEl = document.getElementById('toast');
 
@@ -68,46 +34,58 @@ function getAllParts(kit) {
   return (kit.runners || []).flatMap((r) => r.parts || []);
 }
 
-function renderTray(kit) {
-  if (!partsTrayEl) return;
+function updateCounters(kit) {
   const allParts = getAllParts(kit);
-  const detached = allParts.filter((p) => state.detachedParts.has(p.id));
-
-  if (cutCountEl) cutCountEl.textContent = String(detached.length);
+  const detachedCount = allParts.filter((p) => state.detachedParts.has(p.id)).length;
+  if (cutCountEl) cutCountEl.textContent = String(detachedCount);
   if (totalCountEl) totalCountEl.textContent = String(allParts.length);
+}
 
-  partsTrayEl.innerHTML = '';
+function getVisibleSteps(kit) {
+  const hasPrep = Boolean(kit && kit.hasPrep);
+  const filtered = BASE_STEPS.filter((st) => !st.requiresPrep || hasPrep);
+  return filtered.map((st, index) => ({
+    ...st,
+    number: index + 1,
+    label: `${index + 1}. ${st.baseLabel}`
+  }));
+}
 
-  if (detached.length === 0) {
-    const empty = document.createElement('li');
-    empty.className = 'empty-msg';
-    empty.textContent = 'Clique nos pinos laranja para cortar com o alicate.';
-    partsTrayEl.appendChild(empty);
-    return;
+function setUiStep(stepKey, kit) {
+  const visibleSteps = getVisibleSteps(kit);
+  const matched = visibleSteps.find((s) => s.key === stepKey) || visibleSteps[0];
+  if (!matched) return;
+
+  state.currentStep = matched.key;
+
+  if (stepBarEl) {
+    stepBarEl.querySelectorAll('.step-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.step === matched.key);
+    });
+  }
+}
+
+function renderStepBar(kit) {
+  if (!stepBarEl) return;
+  stepBarEl.innerHTML = '';
+
+  const visibleSteps = getVisibleSteps(kit);
+  const currentExists = visibleSteps.some((s) => s.key === state.currentStep);
+  if (!currentExists && visibleSteps.length > 0) {
+    state.currentStep = visibleSteps[0].key;
   }
 
-  detached.forEach((part) => {
-    const li = document.createElement('li');
-    li.className = 'tray-item';
-
-    const info = document.createElement('div');
-    info.className = 'tray-item-info';
-
-    const swatch = document.createElement('span');
-    swatch.className = 'color-swatch';
-    swatch.style.backgroundColor = part.color || '#94a3b8';
-
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'tray-item-name';
-    nameSpan.textContent = part.name;
-
-    const statusSpan = document.createElement('span');
-    statusSpan.className = 'tray-item-status';
-    statusSpan.textContent = 'SOLTA';
-
-    info.append(swatch, nameSpan);
-    li.append(info, statusSpan);
-    partsTrayEl.appendChild(li);
+  visibleSteps.forEach((step) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'step-btn' + (state.currentStep === step.key ? ' active' : '');
+    btn.dataset.step = step.key;
+    btn.textContent = step.label;
+    btn.addEventListener('click', () => {
+      setUiStep(step.key, kit);
+      showToast(`Etapa: ${step.label}`);
+    });
+    stepBarEl.appendChild(btn);
   });
 }
 
@@ -121,66 +99,16 @@ const runnerManager = new RunnerManager(
   state,
   {
     onPartDetached: (partData) => {
-      renderTray(KIT_RX01);
+      updateCounters(KIT_RX01);
       showToast(`Peça destacada: ${partData.name}`);
     }
   }
 );
 
 runnerManager.loadKit(KIT_RX01);
-renderTray(KIT_RX01);
-
-function setUiStep(stepKey) {
-  const meta = STEP_META[stepKey] || STEP_META.cortar;
-  state.currentStep = stepKey;
-
-  stepButtons.forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.step === stepKey);
-  });
-
-  if (toolLabelEl) {
-    toolLabelEl.innerHTML = `Etapa ativa: <strong>${meta.label}</strong>`;
-  }
-
-  const isCutStep = stepKey === 'cortar';
-  runnerManager.runnerGroup.visible = isCutStep;
-
-  if (trayPanelEl) {
-    trayPanelEl.classList.toggle('hidden', !isCutStep);
-  }
-
-  if (stagePlaceholderEl) {
-    stagePlaceholderEl.classList.toggle('hidden', isCutStep);
-    if (!isCutStep) {
-      if (stageTagEl) stageTagEl.textContent = meta.tag;
-      if (stageTitleEl) stageTitleEl.textContent = meta.title;
-      if (stageDescEl) stageDescEl.textContent = meta.desc;
-    }
-  }
-}
-
-stepButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const step = btn.dataset.step;
-    setUiStep(step);
-    const meta = STEP_META[step];
-    if (meta) {
-      showToast(`UI em ${meta.label}`);
-    }
-  });
-});
-
-if (orbitCamBtn) {
-  orbitCamBtn.addEventListener('click', () => {
-    const offset = studio.camera.position.clone().sub(studio.controls.target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    spherical.theta += Math.PI / 6;
-    offset.setFromSpherical(spherical);
-    studio.camera.position.copy(studio.controls.target).add(offset);
-    studio.controls.update();
-    showToast('Câmera rotacionada');
-  });
-}
+updateCounters(KIT_RX01);
+renderStepBar(KIT_RX01);
+setUiStep('corte', KIT_RX01);
 
 if (resetCamBtn) {
   resetCamBtn.addEventListener('click', () => {
@@ -188,8 +116,6 @@ if (resetCamBtn) {
     showToast('Câmera centralizada');
   });
 }
-
-setUiStep('cortar');
 
 let lastTime = performance.now();
 
