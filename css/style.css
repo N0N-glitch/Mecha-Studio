@@ -28,17 +28,18 @@ body {
   z-index: 1;
 }
 
-/* Biblioteca de Kits */
+/* Biblioteca de Kits (Estilo Prateleira / Catálogo) */
 .library-screen {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.9);
+  background: rgba(2, 6, 23, 0.92);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
   z-index: 40;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .library-screen.hidden {
@@ -51,11 +52,16 @@ body {
   background: rgba(15, 23, 42, 0.98);
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 18px;
-  padding: 20px;
+  padding: 18px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.library-card--catalog {
+  max-width: 980px;
+  margin: auto 0;
 }
 
 .library-header h2 {
@@ -72,29 +78,178 @@ body {
   line-height: 1.45;
 }
 
-.kit-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+.catalog-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.shelf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.shelf-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.shelf-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.shelf-code {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(13, 148, 136, 0.24);
+  color: #5eead4;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  flex-shrink: 0;
+}
+
+.shelf-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.shelf-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.shelf-track {
+  display: flex;
+  flex-direction: row;
   gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.shelf-track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.shelf-track::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
 }
 
 .kit-card {
-  background: rgba(30, 41, 59, 0.92);
+  flex: 0 0 228px;
+  width: 228px;
+  background: rgba(30, 41, 59, 0.94);
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 14px;
-  padding: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  scroll-snap-align: start;
+}
+
+.kit-cover-box {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 58, 138, 0.45));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kit-cover-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.kit-cover-img.is-fallback {
+  display: none;
+}
+
+.kit-cover-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 80% 20%, rgba(45, 212, 191, 0.2), transparent 55%),
+    linear-gradient(145deg, #0f172a, #1e293b);
+}
+
+.kit-cover-code {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #5eead4;
+}
+
+.kit-cover-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.kit-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kit-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kit-line-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #94a3b8;
+  letter-spacing: 0.4px;
 }
 
 .kit-tier-tag {
   display: inline-block;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.4px;
-  padding: 3px 8px;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(13, 148, 136, 0.25);
   color: #5eead4;
@@ -108,28 +263,27 @@ body {
 }
 
 .kit-card h3 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  margin-top: 8px;
   color: #f8fafc;
+  line-height: 1.25;
 }
 
 .kit-card p {
   font-size: 12px;
   color: #cbd5e1;
-  margin-top: 4px;
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .kit-meta {
   font-size: 11px;
   color: #94a3b8;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .kit-open-btn {
   width: 100%;
-  min-height: 40px;
+  min-height: 38px;
   border: 1px solid #2dd4bf;
   background: #0d9488;
   color: #ffffff;
@@ -137,6 +291,40 @@ body {
   font-weight: 700;
   border-radius: 10px;
   cursor: pointer;
+}
+
+.kit-card--soon {
+  background: rgba(15, 23, 42, 0.72);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.kit-cover-box--soon {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.6));
+}
+
+.kit-soon-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.kit-soon-pill {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.75);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Superfície escura limpa */
@@ -345,7 +533,7 @@ body.hud-clean .tray-panel {
   white-space: nowrap;
 }
 
-/* Seletor de Cartelas (posicionado dinamicamente abaixo do HUD no modo expandido, ou dentro da barra recolhida) */
+/* Seletor de Cartelas */
 .runner-selector {
   position: fixed;
   top: 126px;
@@ -711,6 +899,40 @@ body.hud-clean .tray-panel {
 }
 
 @media (max-width: 768px) {
+  .library-screen {
+    padding: 8px;
+  }
+
+  .library-card {
+    padding: 12px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+
+  .shelf-section {
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .shelf-title {
+    font-size: 14px;
+  }
+
+  .kit-card {
+    flex: 0 0 184px;
+    width: 184px;
+    padding: 9px;
+    gap: 8px;
+  }
+
+  .kit-cover-box {
+    height: 92px;
+  }
+
+  .kit-card h3 {
+    font-size: 14px;
+  }
+
   .hud-top {
     top: 8px;
     left: 8px;
