@@ -120,8 +120,10 @@ function createCuttingMatTexture() {
 
 export function createStudio(container) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#dde4e9');
-  scene.fog = new THREE.Fog('#dde4e9', 18, 36);
+  const dayBg = new THREE.Color('#dde4e9');
+  const nightBg = new THREE.Color('#090d16');
+  scene.background = dayBg.clone();
+  scene.fog = new THREE.Fog(dayBg.getHex(), 18, 36);
 
   const camera = new THREE.PerspectiveCamera(
     42,
@@ -172,6 +174,19 @@ export function createStudio(container) {
   const fillLight = new THREE.DirectionalLight('#dbeafe', 0.55);
   fillLight.position.set(-7, 6, -4);
   scene.add(fillLight);
+
+  function setNaturalLightEnabled(enabled) {
+    const isOn = Boolean(enabled);
+    hemiLight.intensity = isOn ? 0.85 : 0.03;
+    keyLight.intensity = isOn ? 1.35 : 0.0;
+    fillLight.intensity = isOn ? 0.55 : 0.02;
+
+    const bgHex = isOn ? dayBg.getHex() : nightBg.getHex();
+    scene.background.setHex(bgHex);
+    if (scene.fog) {
+      scene.fog.color.setHex(bgHex);
+    }
+  }
 
   // Tampo da bancada (madeira clara fosca / laminado de estúdio)
   const deskGeo = new THREE.BoxGeometry(20, 0.4, 14);
@@ -237,5 +252,13 @@ export function createStudio(container) {
 
   window.addEventListener('resize', resize);
 
-  return { scene, camera, renderer, controls, update, resetCamera };
+  return {
+    scene,
+    camera,
+    renderer,
+    controls,
+    update,
+    resetCamera,
+    setNaturalLightEnabled
+  };
 }
