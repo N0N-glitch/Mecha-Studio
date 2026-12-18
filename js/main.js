@@ -103,6 +103,7 @@ const restoreHudBtn = document.getElementById('btn-restore-hud');
 
 let toastTimer = null;
 function showToast(message) {
+  if (!toastEl) return;
   toastEl.textContent = message;
   toastEl.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -117,6 +118,7 @@ function positionFloatingRunnerSelector() {
     runnerSelectorEl.style.top = '';
     return;
   }
+  if (!hudTop) return;
   const hudRect = hudTop.getBoundingClientRect();
   const topOffset = Math.max(116, Math.round(hudRect.bottom + 8));
   runnerSelectorEl.style.top = `${topOffset}px`;
@@ -125,23 +127,25 @@ function positionFloatingRunnerSelector() {
 function syncTopCollapseState() {
   const isLibraryOpen = libraryScreen && !libraryScreen.classList.contains('hidden');
   const shouldCollapse = isTopPanelCollapsed && !isLibraryOpen;
-  const showRunner = state.currentStep === 'cut' && currentKit.hasPrep && !isLibraryOpen;
+  const showRunner = state.currentStep === 'cut' && Boolean(currentKit && currentKit.hasPrep) && !isLibraryOpen;
 
   document.body.classList.toggle('top-collapsed', shouldCollapse);
 
   if (shouldCollapse) {
-    collapsedTopBar.classList.remove('hidden');
-    if (showRunner && runnerSelectorEl.parentElement !== collapsedRunnerHost) {
+    if (collapsedTopBar) collapsedTopBar.classList.remove('hidden');
+    if (showRunner && runnerSelectorEl && collapsedRunnerHost && runnerSelectorEl.parentElement !== collapsedRunnerHost) {
       collapsedRunnerHost.appendChild(runnerSelectorEl);
     }
   } else {
-    collapsedTopBar.classList.add('hidden');
-    if (runnerSelectorEl.parentElement !== document.body) {
+    if (collapsedTopBar) collapsedTopBar.classList.add('hidden');
+    if (runnerSelectorEl && inspectPanel && runnerSelectorEl.parentElement !== document.body) {
       document.body.insertBefore(runnerSelectorEl, inspectPanel);
     }
   }
 
-  runnerSelectorEl.classList.toggle('hidden', !showRunner);
+  if (runnerSelectorEl) {
+    runnerSelectorEl.classList.toggle('hidden', !showRunner);
+  }
   positionFloatingRunnerSelector();
 }
 
@@ -150,10 +154,10 @@ function setTopPanelCollapsed(collapsed) {
   syncTopCollapseState();
 }
 
-collapseTopBtn.addEventListener('click', () => setTopPanelCollapsed(true));
-expandTopBtn.addEventListener('click', () => setTopPanelCollapsed(false));
+if (collapseTopBtn) collapseTopBtn.addEventListener('click', () => setTopPanelCollapsed(true));
+if (expandTopBtn) expandTopBtn.addEventListener('click', () => setTopPanelCollapsed(false));
 
-if (typeof ResizeObserver !== 'undefined') {
+if (typeof ResizeObserver !== 'undefined' && hudTop) {
   const hudObserver = new ResizeObserver(() => {
     positionFloatingRunnerSelector();
   });
@@ -171,15 +175,18 @@ function frameModelForMobile() {
 }
 
 function getAllParts() {
-  return currentKit.runners.flatMap((r) => r.parts);
+  if (!currentKit || !Array.isArray(currentKit.runners)) return [];
+  return currentKit.runners.flatMap((r) => (r && Array.isArray(r.parts) ? r.parts : []));
 }
 
 function getFinalTargetCount() {
-  return currentKit.hasPrep ? (currentKit.subAssemblies || []).length : getAllParts().length;
+  return currentKit && currentKit.hasPrep
+    ? (Array.isArray(currentKit.subAssemblies) ? currentKit.subAssemblies.length : 0)
+    : getAllParts().length;
 }
 
 function getStepsForCurrentKit() {
-  if (currentKit.hasPrep) {
+  if (currentKit && currentKit.hasPrep) {
     return [
       { key: 'cut', label: '1. Corte' },
       { key: 'prep', label: '2. Pré-montagem' },
@@ -197,6 +204,7 @@ function getStepsForCurrentKit() {
 }
 
 function renderStepBar() {
+  if (!stepBarEl) return;
   stepBarEl.innerHTML = '';
   getStepsForCurrentKit().forEach((st) => {
     const btn = document.createElement('button');
@@ -210,23 +218,25 @@ function renderStepBar() {
 }
 
 function renderRunnerSelector() {
+  if (!runnerSelectorEl) return;
   runnerSelectorEl.innerHTML = '';
-  if (state.currentStep !== 'cut' || !currentKit.hasPrep) {
+  if (state.currentStep !== 'cut' || !currentKit || !currentKit.hasPrep) {
     runnerSelectorEl.classList.add('hidden');
     return;
   }
   runnerSelectorEl.classList.remove('hidden');
-  currentKit.runners.forEach((runner, idx) => {
+  (currentKit.runners || []).forEach((runner, idx) => {
+    if (!runner) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'runner-chip' + (state.activeRunnerIndex === idx ? ' active' : '');
-    btn.textContent = `Cartela ${runner.label}`;
-    btn.title = runner.title || runner.label;
+    btn.textContent = `Cartela ${runner.label || idx + 1}`;
+    btn.title = runner.title || runner.label || '';
     btn.addEventListener('click', () => {
       runnerManager.selectRunner(idx);
       renderRunnerSelector();
       syncTopCollapseState();
-      showToast(`Cartela ${runner.label} aberta: ${runner.title || ''}`);
+      showToast(`Cartela ${runner.label || idx + 1} aberta: ${runner.title || ''}`);
     });
     runnerSelectorEl.appendChild(btn);
   });
@@ -234,14 +244,15 @@ function renderRunnerSelector() {
 }
 
 function renderContextPanel() {
+  if (!trayList || !trayPanel) return;
   trayList.innerHTML = '';
   const allParts = getAllParts();
 
   if (state.currentStep === 'cut') {
     trayPanel.classList.remove('hidden');
-    trayTitleEl.textContent = 'Peças Cortadas';
+    if (trayTitleEl) trayTitleEl.textContent = 'Peças Cortadas';
     const detached = allParts.filter((p) => state.detachedParts.has(p.id));
-    traySubtitle.textContent = `${detached.length} de ${allParts.length} destacadas`;
+    if (traySubtitle) traySubtitle.textContent = `${detached.length} de ${allParts.length} destacadas`;
 
     if (detached.length === 0) {
       const li = document.createElement('li');
@@ -266,10 +277,10 @@ function renderContextPanel() {
     return;
   }
 
-  if (state.currentStep === 'prep' && currentKit.hasPrep) {
+  if (state.currentStep === 'prep' && currentKit && currentKit.hasPrep) {
     trayPanel.classList.remove('hidden');
-    trayTitleEl.textContent = '2. Pré-montagem (Subpeças)';
-    traySubtitle.textContent = 'Escolha uma pecinha cortada e toque no guia azul';
+    if (trayTitleEl) trayTitleEl.textContent = '2. Pré-montagem (Subpeças)';
+    if (traySubtitle) traySubtitle.textContent = 'Escolha uma pecinha cortada e toque no guia azul';
 
     const detached = allParts.filter((p) => state.detachedParts.has(p.id));
     if (detached.length === 0) {
@@ -307,9 +318,9 @@ function renderContextPanel() {
 
   if (state.currentStep === 'assemble') {
     trayPanel.classList.remove('hidden');
-    if (currentKit.hasPrep) {
-      trayTitleEl.textContent = '3. Montagem Final';
-      traySubtitle.textContent = 'Subconjuntos prontos para encaixar no robô';
+    if (currentKit && currentKit.hasPrep) {
+      if (trayTitleEl) trayTitleEl.textContent = '3. Montagem Final';
+      if (traySubtitle) traySubtitle.textContent = 'Subconjuntos prontos para encaixar no robô';
       const subs = currentKit.subAssemblies || [];
       subs.forEach((sub) => {
         const isReady = state.completedSubAssemblies.has(sub.id);
@@ -349,8 +360,8 @@ function renderContextPanel() {
         trayList.appendChild(li);
       });
     } else {
-      trayTitleEl.textContent = '2. Montagem';
-      traySubtitle.textContent = 'Selecione uma peça cortada para encaixar';
+      if (trayTitleEl) trayTitleEl.textContent = '2. Montagem';
+      if (traySubtitle) traySubtitle.textContent = 'Selecione uma peça cortada para encaixar';
       const detached = allParts.filter((p) => state.detachedParts.has(p.id));
       if (detached.length === 0) {
         const li = document.createElement('li');
@@ -398,7 +409,7 @@ const runnerManager = new RunnerManager(
   state,
   {
     onPartDetached: (partData) => {
-      cutCountEl.textContent = String(state.detachedParts.size);
+      if (cutCountEl) cutCountEl.textContent = String(state.detachedParts.size);
       renderContextPanel();
       showToast(`✓ ${partData.name} cortada!`);
     }
@@ -424,7 +435,7 @@ const assemblyManager = new AssemblyManager(
       showToast(`✓ ${sub.name} concluído! Pronto para a montagem final.`);
     },
     onPartAssembled: (partData) => {
-      assembledCountEl.textContent = String(state.assembledParts.size);
+      if (assembledCountEl) assembledCountEl.textContent = String(state.assembledParts.size);
       renderContextPanel();
       showToast(`⚙ ${partData.name} encaixada!`);
     }
@@ -465,67 +476,75 @@ function setCleanHud(clean) {
   }
 }
 
-autoTurnBtn.addEventListener('click', () => {
-  const next = !showcaseManager.autoTurn;
-  showcaseManager.setAutoTurn(next);
-  autoTurnBtn.classList.toggle('active', next);
-  showToast(next ? '⟳ Giro automático ativado.' : 'Giro automático pausado.');
-});
+if (autoTurnBtn) {
+  autoTurnBtn.addEventListener('click', () => {
+    const next = !showcaseManager.autoTurn;
+    showcaseManager.setAutoTurn(next);
+    autoTurnBtn.classList.toggle('active', next);
+    showToast(next ? '⟳ Giro automático ativado.' : 'Giro automático pausado.');
+  });
+}
 
-toggleHudBtn.addEventListener('click', () => setCleanHud(true));
-restoreHudBtn.addEventListener('click', () => setCleanHud(false));
+if (toggleHudBtn) toggleHudBtn.addEventListener('click', () => setCleanHud(true));
+if (restoreHudBtn) restoreHudBtn.addEventListener('click', () => setCleanHud(false));
 
 function buildPaintControls() {
-  finishesContainer.innerHTML = '';
-  PAINT_FINISHES.forEach((fin) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'finish-btn' + (state.paintFinish === fin.id ? ' active' : '');
-    btn.textContent = fin.label;
-    btn.addEventListener('click', () => {
-      state.paintFinish = fin.id;
-      finishesContainer.querySelectorAll('.finish-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+  if (finishesContainer) {
+    finishesContainer.innerHTML = '';
+    PAINT_FINISHES.forEach((fin) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'finish-btn' + (state.paintFinish === fin.id ? ' active' : '');
+      btn.textContent = fin.label;
+      btn.addEventListener('click', () => {
+        state.paintFinish = fin.id;
+        finishesContainer.querySelectorAll('.finish-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      finishesContainer.appendChild(btn);
     });
-    finishesContainer.appendChild(btn);
-  });
+  }
 
-  swatchesContainer.innerHTML = '';
-  PAINT_COLORS.forEach((col) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'swatch-btn' + (state.paintColor === col.hex ? ' active' : '');
-    btn.style.backgroundColor = col.hex;
-    btn.title = col.name;
-    btn.setAttribute('aria-label', col.name);
-    btn.addEventListener('click', () => {
-      state.paintColor = col.hex;
-      swatchesContainer.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+  if (swatchesContainer) {
+    swatchesContainer.innerHTML = '';
+    PAINT_COLORS.forEach((col) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch-btn' + (state.paintColor === col.hex ? ' active' : '');
+      btn.style.backgroundColor = col.hex;
+      btn.title = col.name;
+      btn.setAttribute('aria-label', col.name);
+      btn.addEventListener('click', () => {
+        state.paintColor = col.hex;
+        swatchesContainer.querySelectorAll('.swatch-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      swatchesContainer.appendChild(btn);
     });
-    swatchesContainer.appendChild(btn);
-  });
+  }
 
-  modeBrushBtn.addEventListener('click', () => {
-    state.activeTool = 'brush';
-    modeBrushBtn.classList.add('active');
-    modeAirbrushBtn.classList.remove('active');
-  });
+  if (modeBrushBtn && modeAirbrushBtn) {
+    modeBrushBtn.addEventListener('click', () => {
+      state.activeTool = 'brush';
+      modeBrushBtn.classList.add('active');
+      modeAirbrushBtn.classList.remove('active');
+    });
 
-  modeAirbrushBtn.addEventListener('click', () => {
-    state.activeTool = 'airbrush';
-    modeAirbrushBtn.classList.add('active');
-    modeBrushBtn.classList.remove('active');
-  });
+    modeAirbrushBtn.addEventListener('click', () => {
+      state.activeTool = 'airbrush';
+      modeAirbrushBtn.classList.add('active');
+      modeBrushBtn.classList.remove('active');
+    });
+  }
 
-  undoPaintBtn.addEventListener('click', () => paintingManager.undoPaint());
-  resetPaintBtn.addEventListener('click', () => paintingManager.resetAllPaint());
+  if (undoPaintBtn) undoPaintBtn.addEventListener('click', () => paintingManager.undoPaint());
+  if (resetPaintBtn) resetPaintBtn.addEventListener('click', () => paintingManager.resetAllPaint());
 }
 
 buildPaintControls();
 
 function setStep(step) {
-  if (step === 'prep' && !currentKit.hasPrep) {
+  if (step === 'prep' && (!currentKit || !currentKit.hasPrep)) {
     step = 'assemble';
   }
 
@@ -539,8 +558,8 @@ function setStep(step) {
   renderStepBar();
   renderRunnerSelector();
 
-  paintPanel.classList.add('hidden');
-  inspectPanel.classList.add('hidden');
+  if (paintPanel) paintPanel.classList.add('hidden');
+  if (inspectPanel) inspectPanel.classList.add('hidden');
   studio.controls.enabled = true;
 
   if (step === 'cut') {
@@ -549,13 +568,13 @@ function setStep(step) {
     assemblyManager.setActive(false);
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
-    autoTurnBtn.classList.remove('active');
+    if (autoTurnBtn) autoTurnBtn.classList.remove('active');
   } else if (step === 'prep') {
     state.activeTool = 'sub-snap';
     runnerManager.runnerGroup.visible = false;
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
-    autoTurnBtn.classList.remove('active');
+    if (autoTurnBtn) autoTurnBtn.classList.remove('active');
     assemblyManager.setMode('prep');
     assemblyManager.setActive(true);
   } else if (step === 'assemble') {
@@ -563,24 +582,24 @@ function setStep(step) {
     runnerManager.runnerGroup.visible = false;
     paintingManager.setActive(false);
     showcaseManager.setActive(false);
-    autoTurnBtn.classList.remove('active');
+    if (autoTurnBtn) autoTurnBtn.classList.remove('active');
     assemblyManager.setMode('final');
     assemblyManager.setActive(true);
   } else if (step === 'paint') {
     state.activeTool = state.activeTool === 'airbrush' ? 'airbrush' : 'brush';
     runnerManager.runnerGroup.visible = false;
     assemblyManager.setActive(false);
-    paintPanel.classList.remove('hidden');
+    if (paintPanel) paintPanel.classList.remove('hidden');
     paintingManager.setActive(true);
     showcaseManager.setActive(false);
-    autoTurnBtn.classList.remove('active');
+    if (autoTurnBtn) autoTurnBtn.classList.remove('active');
   } else if (step === 'pose') {
     state.activeTool = 'inspect';
     runnerManager.runnerGroup.visible = false;
     assemblyManager.setActive(false);
     paintingManager.setActive(false);
     showcaseManager.setActive(true);
-    inspectPanel.classList.remove('hidden');
+    if (inspectPanel) inspectPanel.classList.remove('hidden');
     frameModelForMobile();
   }
 
@@ -589,24 +608,26 @@ function setStep(step) {
 }
 
 function loadKitIntoStudio(kit) {
+  if (!kit) return;
   currentKit = kit;
   resetState();
   isTopPanelCollapsed = false;
-  cutCountEl.textContent = '0';
-  assembledCountEl.textContent = '0';
-  totalCountEl.textContent = String(getAllParts().length);
-  totalAssembledCountEl.textContent = String(getFinalTargetCount());
 
-  activeKitBadge.textContent = kit.id.toUpperCase();
-  activeKitTitle.textContent = kit.name;
+  if (cutCountEl) cutCountEl.textContent = '0';
+  if (assembledCountEl) assembledCountEl.textContent = '0';
+  if (totalCountEl) totalCountEl.textContent = String(getAllParts().length);
+  if (totalAssembledCountEl) totalAssembledCountEl.textContent = String(getFinalTargetCount());
+
+  if (activeKitBadge) activeKitBadge.textContent = String(kit.id || 'KIT').toUpperCase();
+  if (activeKitTitle) activeKitTitle.textContent = kit.name || 'Kit';
 
   runnerManager.loadKit(kit);
   assemblyManager.loadKit(kit);
   paintingManager.loadKit(kit);
   showcaseManager.loadKit(kit);
 
-  libraryScreen.classList.add('hidden');
-  hudTop.classList.remove('hidden');
+  if (libraryScreen) libraryScreen.classList.add('hidden');
+  if (hudTop) hudTop.classList.remove('hidden');
   studio.resetCamera();
   setStep('cut');
 }
@@ -614,20 +635,24 @@ function loadKitIntoStudio(kit) {
 function openLibrary() {
   setCleanHud(false);
   isTopPanelCollapsed = false;
-  libraryScreen.classList.remove('hidden');
-  hudTop.classList.add('hidden');
-  collapsedTopBar.classList.add('hidden');
-  runnerSelectorEl.classList.add('hidden');
-  trayPanel.classList.add('hidden');
-  paintPanel.classList.add('hidden');
-  inspectPanel.classList.add('hidden');
+  if (libraryScreen) libraryScreen.classList.remove('hidden');
+  if (hudTop) hudTop.classList.add('hidden');
+  if (collapsedTopBar) collapsedTopBar.classList.add('hidden');
+  if (runnerSelectorEl) runnerSelectorEl.classList.add('hidden');
+  if (trayPanel) trayPanel.classList.add('hidden');
+  if (paintPanel) paintPanel.classList.add('hidden');
+  if (inspectPanel) inspectPanel.classList.add('hidden');
   syncTopCollapseState();
 }
 
 function createKitCardElement(kit) {
-  const interactivePartCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+  const runnersList = Array.isArray(kit.runners) ? kit.runners : [];
+  const interactivePartCount = runnersList.reduce(
+    (acc, r) => acc + (Array.isArray(r && r.parts) ? r.parts.length : 0),
+    0
+  );
   const displayedPartCount = kit.partCount || interactivePartCount;
-  const runnerCount = kit.runners.length;
+  const runnerCount = runnersList.length;
   const prepLabel = kit.hasPrep ? 'Com Pré-Montagem' : 'Sem Pré-Montagem';
   const shouldLoadImg = Boolean(kit.hasBoxArt);
 
@@ -640,13 +665,13 @@ function createKitCardElement(kit) {
         loading="lazy"
       />
       <div class="kit-cover-fallback" aria-hidden="true">
-        <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
+        <span class="kit-cover-code">${String(kit.id || '').toUpperCase()}</span>
         <span class="kit-cover-sub">${kit.name}</span>
       </div>
     `
     : `
       <div class="kit-cover-fallback" aria-hidden="true">
-        <span class="kit-cover-code">${kit.id.toUpperCase()}</span>
+        <span class="kit-cover-code">${String(kit.id || '').toUpperCase()}</span>
         <span class="kit-cover-sub">${kit.name}</span>
       </div>
     `;
@@ -714,6 +739,7 @@ function createSoonSlotElement(line) {
 }
 
 function renderKitCatalog() {
+  if (!kitCatalogEl) return;
   kitCatalogEl.innerHTML = '';
 
   KIT_LINES.forEach((line) => {
@@ -747,15 +773,17 @@ function renderKitCatalog() {
   });
 }
 
-openLibraryBtn.addEventListener('click', openLibrary);
+if (openLibraryBtn) openLibraryBtn.addEventListener('click', openLibrary);
 
-resetCamBtn.addEventListener('click', () => {
-  if (state.currentStep === 'pose') {
-    frameModelForMobile();
-  } else {
-    studio.resetCamera();
-  }
-});
+if (resetCamBtn) {
+  resetCamBtn.addEventListener('click', () => {
+    if (state.currentStep === 'pose') {
+      frameModelForMobile();
+    } else {
+      studio.resetCamera();
+    }
+  });
+}
 
 renderKitCatalog();
 openLibrary();
