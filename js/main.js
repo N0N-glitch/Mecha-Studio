@@ -3,6 +3,7 @@ import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { RunnerManager } from './runners.js';
 import { PaintManager, PAINT_PALETTE, FINISH_PRESETS } from './painting.js';
+import { InspectionManager, MAX_INSPECTION_LAMPS } from './inspection.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
 
 const container = document.getElementById('canvas-container');
@@ -34,6 +35,16 @@ const brushSizeSlider = document.getElementById('brush-size-slider');
 const brushSizeValue = document.getElementById('brush-size-value');
 const brushPreview = document.getElementById('brush-preview');
 
+const inspectionPanel = document.getElementById('inspection-panel');
+const btnAddLamp = document.getElementById('btn-add-lamp');
+const lampCountEl = document.getElementById('lamp-count');
+const btnClearLamps = document.getElementById('btn-clear-lamps');
+const btnToggleNaturalLight = document.getElementById('btn-toggle-natural-light');
+const btnToggleTurntable = document.getElementById('btn-toggle-turntable');
+const btnHideUi = document.getElementById('btn-hide-ui');
+const lampSelectorRow = document.getElementById('lamp-selector-row');
+const nudgeButtons = Array.from(document.querySelectorAll('.nudge-btn'));
+
 const cutOrder = [];
 let isTrayExpanded = false;
 let brushHoldTimer = null;
@@ -52,6 +63,14 @@ function showToast(message) {
   toastTimeout = setTimeout(() => {
     toastEl.classList.add('hidden');
   }, 2200);
+}
+
+function setUiHidden(hidden) {
+  state.uiHidden = Boolean(hidden);
+  document.body.classList.toggle('ui-hidden', state.uiHidden);
+  if (!state.uiHidden) {
+    showToast('Interface exibida');
+  }
 }
 
 function getAllParts(kit) {
@@ -152,7 +171,7 @@ function addPartToModel(partData) {
   modelGroup.add(mesh);
 }
 
-function ensurePaintableModel(kit) {
+function ensureAssembledModel(kit) {
   if (modelGroup.children.length > 0) return;
   getAllParts(kit).forEach((part) => addPartToModel(part));
 }
@@ -406,8 +425,62 @@ function setPaintFinish(finish) {
   renderPalette();
 }
 
+function renderInspectionLampsUi({ lamps, selectedLampId }) {
+  if (lampCountEl) {
+    lampCountEl.textContent = String(lamps.length);
+  }
+  if (btnAddLamp) {
+    btnAddLamp.disabled = lamps.length >= MAX_INSPECTION_LAMPS;
+  }
+  if (!lampSelectorRow) return;
+
+  lampSelectorRow.innerHTML = '';
+  if (lamps.length === 0) {
+    const hint = document.createElement('span');
+    hint.className = 'insp-hint';
+    hint.textContent = 'Adicione até 3 lâmpadas. Segure na lâmpada na cena para arrastar.';
+    lampSelectorRow.appendChild(hint);
+    return;
+  }
+
+  lamps.forEach((lamp) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'lamp-chip' + (lamp.id === selectedLampId ? ' active' : '');
+
+    const dot = document.createElement('span');
+    dot.className = 'lamp-dot';
+    dot.style.backgroundColor = lamp.color;
+
+    const label = document.createElement('span');
+    label.textContent = lamp.label;
+
+    chip.append(dot, label);
+    chip.addEventListener('click', () => {
+      inspectionManager.selectLamp(lamp.id);
+    });
+    lampSelectorRow.appendChild(chip);
+  });
+}
+
+function syncInspectionButtons() {
+  if (btnToggleNaturalLight) {
+    btnToggleNaturalLight.textContent = state.naturalLightEnabled
+      ? 'Luz Natural: ON'
+      : 'Luz Natural: OFF';
+    btnToggleNaturalLight.classList.toggle('active', state.naturalLightEnabled);
+  }
+  if (btnToggleTurntable) {
+    btnToggleTurntable.textContent = state.turntableSpinning
+      ? 'Parar Base'
+      : 'Girar na Base';
+    btnToggleTurntable.classList.toggle('active', state.turntableSpinning);
+  }
+}
+
 function setStep(stepKey) {
-  if (stepKey !== 'cut' && stepKey !== 'assemble' && stepKey !== 'paint') return;
+  const allowed = ['cut', 'assemble', 'paint', 'inspect'];
+  if (!allowed.includes(stepKey)) return;
 
   state.currentStep = stepKey;
   stepButtons.forEach((btn) => {
@@ -416,12 +489,13 @@ function setStep(stepKey) {
 
   const isCut = stepKey === 'cut';
   const isPaint = stepKey === 'paint';
+  const isInspect = stepKey === 'inspect';
 
   runnerManager.runnerGroup.visible = isCut;
   modelGroup.visible = !isCut;
 
-  if (isPaint) {
-    ensurePaintableModel(KIT_RX01);
+  if (isPaint || isInspect) {
+    ensureAssembledModel(KIT_RX01);
   }
 
   if (paintPanel) {
@@ -431,7 +505,19 @@ function setStep(stepKey) {
     brushPopover.classList.add('hidden');
   }
 
+  if (inspectionPanel) {
+    inspectionPanel.classList.toggle('hidden', !isInspect);
+  }
+
+  if (!isInspect) {
+    state.turntableSpinning = false;
+    state.naturalLightEnabled = true;
+    studio.setNaturalLightEnabled(true);
+    syncInspectionButtons();
+  }
+
   paintManager.setEnabled(isPaint);
+  inspectionManager.setEnabled(isInspect);
   renderBottomTray(KIT_RX01);
 }
 
@@ -476,6 +562,18 @@ const paintManager = new PaintManager(
   }
 );
 
+const inspectionManager = new InspectionManager(
+  studio.scene,
+  studio.camera,
+  studio.renderer.domElement,
+  studio.controls,
+  state,
+  modelGroup,
+  {
+    onChange: renderInspectionLampsUi
+  }
+);
+
 runnerManager.loadKit(KIT_RX01);
 updateCounters(KIT_RX01);
 setTrayExpanded(false);
@@ -483,6 +581,8 @@ renderPalette();
 updateBrushPreview();
 setPaintTool('brush');
 setPaintFinish('standard');
+renderInspectionLampsUi({ lamps: [], selectedLampId: null });
+syncInspectionButtons();
 setStep('cut');
 
 if (toggleTrayBtn) {
@@ -495,8 +595,13 @@ stepButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const step = btn.dataset.step;
     setStep(step);
-    const label = step === 'cut' ? '1. Corte' : step === 'assemble' ? '2. Montagem' : '3. Pintura';
-    showToast(`Etapa ${label}`);
+    const labels = {
+      cut: '1. Corte',
+      assemble: '2. Montagem',
+      paint: '3. Pintura',
+      inspect: '4. Inspeção'
+    };
+    showToast(`Etapa ${labels[step] || step}`);
   });
 });
 
@@ -571,6 +676,65 @@ if (paintPanel && brushPopover) {
   });
 }
 
+if (btnAddLamp) {
+  btnAddLamp.addEventListener('click', () => {
+    const res = inspectionManager.addLamp();
+    if (!res.ok) {
+      showToast(res.reason);
+      return;
+    }
+    showToast(`${res.lamp.label} criada`);
+  });
+}
+
+if (btnClearLamps) {
+  btnClearLamps.addEventListener('click', () => {
+    inspectionManager.clearLamps();
+    showToast('Lâmpadas removidas');
+  });
+}
+
+if (btnToggleNaturalLight) {
+  btnToggleNaturalLight.addEventListener('click', () => {
+    state.naturalLightEnabled = !state.naturalLightEnabled;
+    studio.setNaturalLightEnabled(state.naturalLightEnabled);
+    syncInspectionButtons();
+    showToast(state.naturalLightEnabled ? 'Luz natural restaurada' : 'Luz natural cortada');
+  });
+}
+
+if (btnToggleTurntable) {
+  btnToggleTurntable.addEventListener('click', () => {
+    state.turntableSpinning = !state.turntableSpinning;
+    syncInspectionButtons();
+    showToast(state.turntableSpinning ? 'Girando na base' : 'Giro da base pausado');
+  });
+}
+
+if (btnHideUi) {
+  btnHideUi.addEventListener('click', () => {
+    setUiHidden(true);
+  });
+}
+
+let lastTapTime = 0;
+document.addEventListener('dblclick', () => {
+  if (state.uiHidden) {
+    setUiHidden(false);
+  }
+});
+
+document.addEventListener('pointerup', (e) => {
+  if (!state.uiHidden || e.pointerType === 'mouse') return;
+  const now = performance.now();
+  if (now - lastTapTime < 340) {
+    setUiHidden(false);
+    lastTapTime = 0;
+  } else {
+    lastTapTime = now;
+  }
+});
+
 if (resetCamBtn) {
   resetCamBtn.addEventListener('click', () => {
     studio.resetCamera();
@@ -587,6 +751,7 @@ function loop(now) {
 
   studio.update();
   runnerManager.update(dt);
+  inspectionManager.update(dt);
   studio.renderer.render(studio.scene, studio.camera);
 }
 
