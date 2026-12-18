@@ -1,117 +1,70 @@
 import * as THREE from 'three';
-import { buildPartMesh } from './assembly.js';
 
-class SoundFX {
-  constructor() {
-    this.ctx = null;
-  }
-
-  init() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) this.ctx = new AudioCtx();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
-  }
-
-  playSnip() {
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const bufferSize = this.ctx.sampleRate * 0.045;
-    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
-    }
-
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2200, now);
-    filter.Q.setValueAtTime(2.5, now);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.35, now);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.045);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.ctx.destination);
-    noise.start(now);
-  }
-
-  playDetach() {
-    this.init();
-    if (!this.ctx) return;
-
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(420, now);
-    osc.frequency.exponentialRampToValueAtTime(760, now + 0.09);
-
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.15);
-  }
+function toFiniteNumber(val, fallback = 0) {
+  const num = typeof val === 'number' ? val : Number(val);
+  return Number.isFinite(num) ? num : fallback;
 }
 
-function createRunnerLabelMesh(text, colorHex) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = colorHex;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(8, 8, 112, 112);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 76px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 64, 68);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.BoxGeometry(0.55, 0.06, 0.55);
-  const sideMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 });
-  const topMat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.4 });
-
-  return new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+function toPositiveNumber(val, fallback = 0.1, minVal = 0.001) {
+  const num = toFiniteNumber(val, fallback);
+  return num > minVal ? num : Math.max(minVal, fallback);
 }
 
-function createRunnerPartMesh(partData) {
-  const wrapper = new THREE.Group();
-  const detailed = buildPartMesh(partData, { ghost: false });
-
-  detailed.rotation.x = Math.PI / 2;
-  if (partData.geometryType === 'armsUnit') {
-    detailed.scale.setScalar(0.52);
-  } else if (partData.geometryType === 'legsUnit' || partData.geometryType === 'singleLeg') {
-    detailed.scale.setScalar(0.48);
-  } else if (partData.geometryType === 'headVFin') {
-    detailed.scale.setScalar(1.0);
-  } else {
-    detailed.scale.setScalar(0.72);
+function toVec3(vec, fallback = [0, 0, 0]) {
+  const fb = Array.isArray(fallback) ? fallback : [0, 0, 0];
+  if (Array.isArray(vec)) {
+    return [
+      toFiniteNumber(vec[0], toFiniteNumber(fb[0], 0)),
+      toFiniteNumber(vec[1], toFiniteNumber(fb[1], 0)),
+      toFiniteNumber(vec[2], toFiniteNumber(fb[2], 0))
+    ];
   }
+  if (vec && typeof vec === 'object') {
+    return [
+      toFiniteNumber(vec.x, toFiniteNumber(fb[0], 0)),
+      toFiniteNumber(vec.y, toFiniteNumber(fb[1], 0)),
+      toFiniteNumber(vec.z, toFiniteNumber(fb[2], 0))
+    ];
+  }
+  return [
+    toFiniteNumber(fb[0], 0),
+    toFiniteNumber(fb[1], 0),
+    toFiniteNumber(fb[2], 0)
+  ];
+}
 
-  wrapper.add(detailed);
-  return wrapper;
+function toScale3(scale, fallback = [1, 1, 1]) {
+  const [sx, sy, sz] = toVec3(scale, fallback);
+  return [
+    toPositiveNumber(sx, 1, 0.05),
+    toPositiveNumber(sy, 1, 0.05),
+    toPositiveNumber(sz, 1, 0.05)
+  ];
+}
+
+function createSafeBox(w, h, d) {
+  const width = toPositiveNumber(w, 0.4, 0.01);
+  const height = toPositiveNumber(h, 0.4, 0.01);
+  const depth = toPositiveNumber(d, 0.2, 0.01);
+  return new THREE.BoxGeometry(width, height, depth);
+}
+
+function createSafeCylinder(rTop, rBottom, height, radialSegments = 16) {
+  const rt = toPositiveNumber(rTop, 0.05, 0.005);
+  const rb = toPositiveNumber(rBottom, 0.05, 0.005);
+  const h = toPositiveNumber(height, 0.2, 0.01);
+  const segs = Math.max(6, Math.floor(toFiniteNumber(radialSegments, 16)));
+  return new THREE.CylinderGeometry(rt, rb, h, segs);
+}
+
+function applySafePosition(obj, pos, fallback = [0, 0, 0]) {
+  const [x, y, z] = toVec3(pos, fallback);
+  obj.position.set(x, y, z);
+}
+
+function applySafeScale(obj, scale, fallback = [1, 1, 1]) {
+  const [sx, sy, sz] = toScale3(scale, fallback);
+  obj.scale.set(sx, sy, sz);
 }
 
 export class RunnerManager {
@@ -121,286 +74,285 @@ export class RunnerManager {
     this.domElement = domElement;
     this.state = state;
     this.callbacks = callbacks;
-    this.sfx = new SoundFX();
+
+    this.runnerGroup = new THREE.Group();
+    this.runnerGroup.name = 'RunnerGroup';
+    this.scene.add(this.runnerGroup);
+
+    this.kit = null;
+    this.partMeshes = new Map();
+    this.pinMeshes = [];
+    this.detachedAnimations = [];
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.pointerDownPos = { x: 0, y: 0 };
 
-    this.kitData = null;
-    this.gateMeshes = [];
-    this.hoveredGate = null;
-    this.partMeshes = new Map();
-    this.partToGates = new Map();
-    this.detachingAnims = [];
-    this.runnerGroup = new THREE.Group();
-    this.scene.add(this.runnerGroup);
-
-    this.bindEvents();
+    this._onPointerDown = this._onPointerDown.bind(this);
+    this._onPointerUp = this._onPointerUp.bind(this);
+    this.domElement.addEventListener('pointerdown', this._onPointerDown);
+    this.domElement.addEventListener('pointerup', this._onPointerUp);
   }
 
-  loadKit(kitData) {
-    this.kitData = kitData;
-    this.selectRunner(this.state.activeRunnerIndex || 0);
+  dispose() {
+    this.domElement.removeEventListener('pointerdown', this._onPointerDown);
+    this.domElement.removeEventListener('pointerup', this._onPointerUp);
+    this._clearGroup();
+    this.scene.remove(this.runnerGroup);
   }
 
-  selectRunner(runnerIndex = 0) {
-    if (!this.kitData || !this.kitData.runners.length) return;
-    const clampedIndex = Math.max(0, Math.min(runnerIndex, this.kitData.runners.length - 1));
-    this.state.activeRunnerIndex = clampedIndex;
-
-    this.runnerGroup.clear();
-    this.gateMeshes = [];
+  _clearGroup() {
+    while (this.runnerGroup.children.length > 0) {
+      const child = this.runnerGroup.children[0];
+      this.runnerGroup.remove(child);
+    }
     this.partMeshes.clear();
-    this.partToGates.clear();
-    this.detachingAnims = [];
-    this.hoveredGate = null;
+    this.pinMeshes = [];
+    this.detachedAnimations = [];
+  }
 
-    const runner = this.kitData.runners[clampedIndex];
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: runner.color,
-      roughness: 0.42,
-      metalness: 0.08
-    });
+  loadKit(kit) {
+    this.kit = kit || { runners: [] };
+    this._clearGroup();
 
-    const w = runner.width;
-    const d = runner.depth;
-    const t = runner.thickness;
-    const hw = w / 2;
-    const hd = d / 2;
-    const midZ = runner.midRowZ ?? 0.05;
+    const runners = Array.isArray(this.kit.runners) ? this.kit.runners : [];
+    runners.forEach((runner, rIdx) => {
+      const rGroup = new THREE.Group();
+      rGroup.name = runner && runner.id ? runner.id : `runner-${rIdx}`;
+      applySafePosition(rGroup, runner && runner.origin, [0, 0, 0]);
 
-    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, w, 12), frameMat);
-    topBar.rotation.z = Math.PI / 2;
-    topBar.position.set(0, 0.1, -hd);
-    topBar.castShadow = true;
+      const runnerColor = (runner && runner.color) || '#64748b';
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: runnerColor,
+        roughness: 0.55,
+        metalness: 0.25
+      });
 
-    const bottomBar = topBar.clone();
-    bottomBar.position.z = hd;
+      const railTop = new THREE.Mesh(createSafeBox(2.2, 0.08, 0.08), frameMat);
+      railTop.position.set(0, 0.95, 0);
+      rGroup.add(railTop);
 
-    const leftBar = new THREE.Mesh(new THREE.CylinderGeometry(t / 2, t / 2, d, 12), frameMat);
-    leftBar.rotation.x = Math.PI / 2;
-    leftBar.position.set(-hw, 0.1, 0);
-    leftBar.castShadow = true;
+      const railBot = new THREE.Mesh(createSafeBox(2.2, 0.08, 0.08), frameMat);
+      railBot.position.set(0, -0.95, 0);
+      rGroup.add(railBot);
 
-    const rightBar = leftBar.clone();
-    rightBar.position.x = hw;
+      const railLeft = new THREE.Mesh(createSafeBox(0.08, 1.98, 0.08), frameMat);
+      railLeft.position.set(-1.06, 0, 0);
+      rGroup.add(railLeft);
 
-    const midRowBar = topBar.clone();
-    midRowBar.position.z = midZ;
+      const railRight = new THREE.Mesh(createSafeBox(0.08, 1.98, 0.08), frameMat);
+      railRight.position.set(1.06, 0, 0);
+      rGroup.add(railRight);
 
-    this.runnerGroup.add(topBar, bottomBar, leftBar, rightBar, midRowBar);
+      const parts = Array.isArray(runner && runner.parts) ? runner.parts : [];
+      parts.forEach((partData, pIdx) => {
+        if (!partData) return;
+        const safePart = {
+          ...partData,
+          id: partData.id || `part-${rIdx}-${pIdx}`,
+          name: partData.name || `Peça ${pIdx + 1}`,
+          color: partData.color || runnerColor,
+          runnerPos: toVec3(partData.runnerPos, [0, 0, 0]),
+          localOffset: toVec3(partData.localOffset, [0, 0, 0]),
+          scale: toScale3(partData.scale, [1, 1, 1])
+        };
 
-    (runner.dividersX || []).forEach((divX) => {
-      const divBar = leftBar.clone();
-      divBar.position.x = divX;
-      this.runnerGroup.add(divBar);
-    });
+        const pHolder = new THREE.Group();
+        pHolder.name = `part-holder-${safePart.id}`;
+        applySafePosition(pHolder, safePart.runnerPos, [0, 0, 0]);
+        applySafeScale(pHolder, safePart.scale, [1, 1, 1]);
 
-    const labelMesh = createRunnerLabelMesh(runner.label, '#0f766e');
-    labelMesh.position.set(-hw + 0.35, 0.18, hd + 0.34);
-    labelMesh.castShadow = true;
-    this.runnerGroup.add(labelMesh);
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: safePart.color,
+          roughness: 0.45,
+          metalness: 0.3
+        });
 
-    runner.parts.forEach((part) => {
-      if (this.state.detachedParts.has(part.id)) return;
+        const mesh = this._buildPartVisual(safePart, bodyMat);
+        mesh.userData.partId = safePart.id;
+        pHolder.add(mesh);
 
-      const partMesh = createRunnerPartMesh(part);
-      partMesh.position.set(part.position.x, part.position.y, part.position.z);
-      partMesh.userData = { partId: part.id, partData: part };
-      this.runnerGroup.add(partMesh);
-      this.partMeshes.set(part.id, partMesh);
-
-      const gateIds = [];
-
-      part.gates.forEach((gate) => {
-        if (this.state.cutGates.has(gate.id)) return;
-
-        const start = new THREE.Vector3(...gate.start);
-        const end = new THREE.Vector3(...gate.end);
-        const dir = new THREE.Vector3().subVectors(end, start);
-        const length = dir.length();
-
-        const gateGeo = new THREE.CylinderGeometry(0.065, 0.065, length, 12);
+        const gateGeo = createSafeCylinder(0.045, 0.045, 0.36, 12);
         const gateMat = new THREE.MeshStandardMaterial({
           color: '#f97316',
           emissive: '#ea580c',
           emissiveIntensity: 0.35,
-          roughness: 0.32
+          roughness: 0.4
         });
+        const gatePin = new THREE.Mesh(gateGeo, gateMat);
+        gatePin.position.set(0, 0.32, 0);
+        gatePin.userData.partId = safePart.id;
+        gatePin.userData.isGatePin = true;
+        pHolder.add(gatePin);
+        this.pinMeshes.push(gatePin);
 
-        const gateMesh = new THREE.Mesh(gateGeo, gateMat);
-        gateMesh.position.copy(start).addScaledVector(dir, 0.5);
-        gateMesh.position.y = Math.max(gateMesh.position.y, 0.22);
-        gateMesh.quaternion.setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0),
-          dir.clone().normalize()
-        );
-        gateMesh.castShadow = true;
-
-        const hitGeo = new THREE.CylinderGeometry(0.19, 0.19, Math.max(length, 0.38), 10);
-        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-        hitMesh.position.copy(gateMesh.position);
-        hitMesh.quaternion.copy(gateMesh.quaternion);
-        hitMesh.userData = {
-          gateId: gate.id,
-          partId: part.id,
-          partData: part,
-          visualMesh: gateMesh
-        };
-
-        gateMesh.userData = {
-          gateId: gate.id,
-          partId: part.id,
-          partData: part,
-          visualMesh: gateMesh
-        };
-
-        this.runnerGroup.add(gateMesh);
-        this.runnerGroup.add(hitMesh);
-        this.gateMeshes.push(hitMesh);
-        gateIds.push(gate.id);
+        rGroup.add(pHolder);
+        this.partMeshes.set(safePart.id, {
+          holder: pHolder,
+          mesh,
+          gatePin,
+          partData: safePart,
+          runnerIndex: rIdx
+        });
       });
 
-      this.partToGates.set(part.id, gateIds);
+      this.runnerGroup.add(rGroup);
     });
 
-    this.runnerGroup.position.set(
-      runner.position.x,
-      runner.position.y,
-      runner.position.z
-    );
+    this.selectRunner(0);
   }
 
-  updatePointer(event) {
+  _buildPartVisual(partData, mat) {
+    const type = partData.partType || 'generic';
+    if (type === 'head') {
+      const grp = new THREE.Group();
+      const dome = new THREE.Mesh(createSafeBox(0.42, 0.34, 0.42), mat);
+      grp.add(dome);
+      const visorMat = new THREE.MeshStandardMaterial({
+        color: '#fbbf24',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.5
+      });
+      const visor = new THREE.Mesh(createSafeBox(0.36, 0.1, 0.08), visorMat);
+      visor.position.set(0, -0.02, 0.21);
+      grp.add(visor);
+      return grp;
+    }
+
+    if (type === 'torso') {
+      const grp = new THREE.Group();
+      const chest = new THREE.Mesh(createSafeBox(0.68, 0.56, 0.48), mat);
+      grp.add(chest);
+      const skirt = new THREE.Mesh(createSafeBox(0.74, 0.24, 0.44), mat);
+      skirt.position.set(0, -0.36, 0.03);
+      grp.add(skirt);
+      return grp;
+    }
+
+    if (type === 'leg_right' || type === 'leg_left') {
+      const grp = new THREE.Group();
+      const thigh = new THREE.Mesh(createSafeBox(0.34, 0.42, 0.36), mat);
+      thigh.position.set(0, 0.24, 0);
+      grp.add(thigh);
+      const shin = new THREE.Mesh(createSafeBox(0.4, 0.48, 0.44), mat);
+      shin.position.set(0, -0.18, 0.02);
+      grp.add(shin);
+      const foot = new THREE.Mesh(createSafeBox(0.44, 0.16, 0.58), mat);
+      foot.position.set(0, -0.48, 0.08);
+      grp.add(foot);
+      return grp;
+    }
+
+    if (type === 'arm_right' || type === 'arm_left') {
+      const grp = new THREE.Group();
+      const shoulder = new THREE.Mesh(createSafeBox(0.42, 0.36, 0.42), mat);
+      shoulder.position.set(0, 0.2, 0);
+      grp.add(shoulder);
+      const barrel = new THREE.Mesh(createSafeCylinder(0.11, 0.13, 0.58, 16), mat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, -0.14, 0.18);
+      grp.add(barrel);
+      return grp;
+    }
+
+    return new THREE.Mesh(createSafeBox(0.45, 0.45, 0.35), mat);
+  }
+
+  selectRunner(index) {
+    const runners = (this.kit && Array.isArray(this.kit.runners)) ? this.kit.runners : [];
+    if (runners.length === 0) return;
+
+    const safeIndex = Math.max(0, Math.min(runners.length - 1, toFiniteNumber(index, 0)));
+    this.state.activeRunnerIndex = safeIndex;
+
+    this.runnerGroup.children.forEach((child, idx) => {
+      if (!child) return;
+      const isActive = idx === safeIndex;
+      child.visible = isActive;
+      if (isActive) {
+        const originVec = toVec3(runners[idx] && runners[idx].origin, [0, 0, 0]);
+        child.position.set(originVec[0], originVec[1], originVec[2]);
+      }
+    });
+  }
+
+  _onPointerDown(e) {
+    this.pointerDownPos = { x: e.clientX, y: e.clientY };
+  }
+
+  _onPointerUp(e) {
+    if (this.state.currentStep !== 'cut' || !this.runnerGroup.visible) return;
+    const dx = e.clientX - this.pointerDownPos.x;
+    const dy = e.clientY - this.pointerDownPos.y;
+    if (Math.hypot(dx, dy) > 8) return;
+
     const rect = this.domElement.getBoundingClientRect();
-    this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    if (!rect.width || !rect.height) return;
+
+    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const targets = [];
+    this.partMeshes.forEach((entry, partId) => {
+      if (!this.state.detachedParts.has(partId) && entry.holder.parent && entry.holder.parent.visible) {
+        targets.push(entry.holder);
+      }
+    });
+
+    const hits = this.raycaster.intersectObjects(targets, true);
+    if (hits.length === 0) return;
+
+    let obj = hits[0].object;
+    let foundPartId = null;
+    while (obj) {
+      if (obj.userData && obj.userData.partId) {
+        foundPartId = obj.userData.partId;
+        break;
+      }
+      obj = obj.parent;
+    }
+
+    if (foundPartId && !this.state.detachedParts.has(foundPartId)) {
+      this.detachPart(foundPartId);
+    }
   }
 
-  resetHover() {
-    if (this.hoveredGate && this.hoveredGate.userData.visualMesh) {
-      const vis = this.hoveredGate.userData.visualMesh;
-      vis.material.color.set('#f97316');
-      vis.material.emissive.set('#ea580c');
-      vis.material.emissiveIntensity = 0.35;
-      vis.scale.set(1, 1, 1);
-    }
-    this.hoveredGate = null;
-    this.domElement.style.cursor = 'grab';
-  }
+  detachPart(partId) {
+    const entry = this.partMeshes.get(partId);
+    if (!entry) return;
 
-  handlePointerMove = (event) => {
-    if (this.state.currentStep !== 'cut') {
-      this.resetHover();
-      return;
+    this.state.detachedParts.add(partId);
+    if (entry.gatePin) {
+      entry.gatePin.visible = false;
     }
 
-    this.updatePointer(event);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.gateMeshes, false);
+    this.detachedAnimations.push({
+      holder: entry.holder,
+      elapsed: 0,
+      duration: 0.45
+    });
 
-    this.resetHover();
-
-    if (hits.length > 0) {
-      const hitObj = hits[0].object;
-      this.hoveredGate = hitObj;
-      const vis = hitObj.userData.visualMesh;
-      if (vis) {
-        vis.material.color.set('#fde047');
-        vis.material.emissive.set('#eab308');
-        vis.material.emissiveIntensity = 0.7;
-        vis.scale.set(1.25, 1, 1.25);
-      }
-      this.domElement.style.cursor = 'crosshair';
-    }
-  };
-
-  handlePointerDown = (event) => {
-    if (event.button !== 0) return;
-    this.pointerDownPos = { x: event.clientX, y: event.clientY };
-  };
-
-  handlePointerUp = (event) => {
-    if (event.button !== 0 || this.state.currentStep !== 'cut') return;
-
-    const dist = Math.hypot(
-      event.clientX - this.pointerDownPos.x,
-      event.clientY - this.pointerDownPos.y
-    );
-    if (dist > 8) return;
-
-    this.updatePointer(event);
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.gateMeshes, false);
-
-    if (hits.length > 0) {
-      this.cutGate(hits[0].object);
-    }
-  };
-
-  cutGate(hitMesh) {
-    const { gateId, partId, partData, visualMesh } = hitMesh.userData;
-    if (this.state.cutGates.has(gateId)) return;
-
-    this.state.cutGates.add(gateId);
-    this.sfx.playSnip();
-
-    if (visualMesh) {
-      this.runnerGroup.remove(visualMesh);
-    }
-    this.runnerGroup.remove(hitMesh);
-    this.gateMeshes = this.gateMeshes.filter((m) => m !== hitMesh);
-
-    if (this.hoveredGate === hitMesh) {
-      this.hoveredGate = null;
-      this.domElement.style.cursor = 'grab';
-    }
-
-    const allGateIds = this.partToGates.get(partId) || [];
-    const allCut = allGateIds.every((id) => this.state.cutGates.has(id));
-
-    if (allCut && !this.state.detachedParts.has(partId)) {
-      this.state.detachedParts.add(partId);
-      this.sfx.playDetach();
-
-      const partMesh = this.partMeshes.get(partId);
-      if (partMesh) {
-        this.detachingAnims.push({
-          mesh: partMesh,
-          progress: 0,
-          startY: partMesh.position.y
-        });
-      }
-
-      if (this.callbacks.onPartDetached) {
-        this.callbacks.onPartDetached(partData);
-      }
+    if (typeof this.callbacks.onPartDetached === 'function') {
+      this.callbacks.onPartDetached(entry.partData);
     }
   }
 
   update(dt) {
-    for (let i = this.detachingAnims.length - 1; i >= 0; i--) {
-      const anim = this.detachingAnims[i];
-      anim.progress += dt * 1.9;
-      const t = Math.min(anim.progress, 1);
-
-      anim.mesh.position.y = anim.startY + t * 1.6;
-      anim.mesh.rotation.y = t * Math.PI * 0.65;
-      const s = 1 - t * 0.9;
-      anim.mesh.scale.set(s, s, s);
+    const safeDt = toFiniteNumber(dt, 0.016);
+    for (let i = this.detachedAnimations.length - 1; i >= 0; i--) {
+      const anim = this.detachedAnimations[i];
+      anim.elapsed += safeDt;
+      const t = Math.min(1, anim.elapsed / anim.duration);
+      anim.holder.position.z = t * 0.45;
+      anim.holder.position.y += safeDt * 0.35;
+      const s = 1 - t * 0.35;
+      anim.holder.scale.setScalar(toPositiveNumber(s, 0.65, 0.1));
 
       if (t >= 1) {
-        this.runnerGroup.remove(anim.mesh);
-        this.detachingAnims.splice(i, 1);
+        anim.holder.visible = false;
+        this.detachedAnimations.splice(i, 1);
       }
     }
-  }
-
-  bindEvents() {
-    this.domElement.addEventListener('pointermove', this.handlePointerMove);
-    this.domElement.addEventListener('pointerdown', this.handlePointerDown);
-    this.domElement.addEventListener('pointerup', this.handlePointerUp);
   }
 }
