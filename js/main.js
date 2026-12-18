@@ -55,7 +55,7 @@ const btnHideUi = document.getElementById('btn-hide-ui');
 const lampSelectorRow = document.getElementById('lamp-selector-row');
 const nudgeButtons = Array.from(document.querySelectorAll('.nudge-btn'));
 
-let currentKit = { ...KIT_RX01, code: 'RX-01', line: 'RX', pieceCount: 38, hasPrep: false };
+let currentKit = { ...KIT_RX01, code: 'RX-01', line: 'RX', pieceCount: 2, hasPrep: false };
 const cutOrder = [];
 let isTrayExpanded = false;
 let brushHoldTimer = null;
@@ -86,6 +86,12 @@ function setUiHidden(hidden) {
 
 function getAllParts(kit) {
   return (kit.runners || []).flatMap((r) => r.parts || []);
+}
+
+function getKitTotalPieces(kit) {
+  const runnerPartsCount = getAllParts(kit).length;
+  if (runnerPartsCount > 0) return runnerPartsCount;
+  return Number.isFinite(kit.pieceCount) && kit.pieceCount > 0 ? kit.pieceCount : 2;
 }
 
 function classifyPart(part) {
@@ -246,11 +252,11 @@ function setTrayExpanded(expanded) {
 }
 
 function updateCounters(kit) {
-  const allParts = getAllParts(kit);
+  const totalPieces = getKitTotalPieces(kit);
   if (cutCountEl) cutCountEl.textContent = String(state.detachedParts.size);
-  if (totalCountEl) totalCountEl.textContent = String(allParts.length);
+  if (totalCountEl) totalCountEl.textContent = String(totalPieces);
   if (assembledCountEl) assembledCountEl.textContent = String(state.assembledParts.size);
-  if (totalAssembledCountEl) totalAssembledCountEl.textContent = String(allParts.length);
+  if (totalAssembledCountEl) totalAssembledCountEl.textContent = String(totalPieces);
 }
 
 function getStepsForKit(kit) {
@@ -593,11 +599,24 @@ function setStep(stepKey) {
 
 function updateHudKitHeader(kit) {
   const firstRunnerLabel = kit.runners?.[0]?.label || 'A';
+  const totalPieces = getKitTotalPieces(kit);
   if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
   if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
   if (hudKitSubEl) {
-    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${kit.pieceCount || '?'} peças • Cartela ${firstRunnerLabel}`;
+    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${firstRunnerLabel}`;
   }
+}
+
+function syncCanvasViewportAndRender() {
+  if (!studio || !studio.renderer || !studio.camera || !studio.scene) return;
+  const width = Math.max(window.innerWidth || container?.clientWidth || 1, 1);
+  const height = Math.max(window.innerHeight || container?.clientHeight || 1, 1);
+  studio.camera.aspect = width / height;
+  studio.camera.updateProjectionMatrix();
+  studio.renderer.setSize(width, height);
+  if (typeof studio.update === 'function') studio.update();
+  if (runnerManager && typeof runnerManager.update === 'function') runnerManager.update(0.016);
+  studio.renderer.render(studio.scene, studio.camera);
 }
 
 function openKitInWorkbench(kitId) {
@@ -642,6 +661,10 @@ function openKitInWorkbench(kitId) {
   if (studio && typeof studio.resetCamera === 'function') {
     studio.resetCamera();
   }
+  syncCanvasViewportAndRender();
+  requestAnimationFrame(() => {
+    syncCanvasViewportAndRender();
+  });
   showToast(`Bancada: ${kit.name}`);
 }
 
@@ -670,30 +693,39 @@ function showLibrary() {
   if (brushPopover) brushPopover.classList.add('hidden');
 }
 
+function createKitCoverArt(codeText, tagText) {
+  const cover = document.createElement('div');
+  cover.className = 'kit-cover';
+
+  const art = document.createElement('div');
+  art.className = 'kit-cover-art';
+
+  art.innerHTML = `
+    <svg class="kit-cover-svg" viewBox="0 0 80 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="6" y="6" width="68" height="36" rx="5" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" />
+      <rect x="16" y="14" width="18" height="20" rx="2" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.6" />
+      <polygon points="46,14 64,24 46,34" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.6" />
+    </svg>
+    <span class="kit-cover-code">${codeText}</span>
+    <span class="kit-cover-tag">${tagText}</span>
+  `;
+
+  cover.appendChild(art);
+  return cover;
+}
+
 function createKitCard(kit, line) {
+  const totalPieces = getKitTotalPieces(kit);
   const card = document.createElement('article');
   card.className = 'kit-card';
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', `Abrir ${kit.name} na bancada`);
 
-  const cover = document.createElement('div');
-  cover.className = 'kit-cover';
-
-  const fallback = document.createElement('div');
-  fallback.className = 'kit-cover-fallback';
-  fallback.innerHTML = `<span class="kit-cover-code">${kit.code || line.code}</span><span class="kit-cover-tag">${line.code} • ${kit.pieceCount || '?'} pçs</span>`;
-  cover.appendChild(fallback);
-
-  if (kit.coverImage) {
-    const img = document.createElement('img');
-    img.src = kit.coverImage;
-    img.alt = kit.name;
-    img.addEventListener('error', () => {
-      img.remove();
-    });
-    cover.appendChild(img);
-  }
+  const cover = createKitCoverArt(
+    kit.code || line.code,
+    `${line.code} • ${totalPieces} peças`
+  );
 
   const body = document.createElement('div');
   body.className = 'kit-card-body';
@@ -704,7 +736,7 @@ function createKitCard(kit, line) {
 
   const meta = document.createElement('div');
   meta.className = 'kit-card-meta';
-  meta.innerHTML = `<span>Linha ${line.code}</span><span>${kit.pieceCount ? `${kit.pieceCount} peças` : line.rangeLabel}</span>`;
+  meta.innerHTML = `<span>Linha ${line.code}</span><span>${totalPieces} peças</span>`;
 
   body.append(title, meta);
   card.append(cover, body);
@@ -726,9 +758,7 @@ function createComingSoonCard(line, slotIndex) {
   card.className = 'kit-card coming-soon';
   card.setAttribute('aria-label', `Em breve na linha ${line.code}`);
 
-  const cover = document.createElement('div');
-  cover.className = 'kit-cover';
-  cover.innerHTML = `<div class="kit-cover-fallback"><span class="kit-cover-code">Em breve</span><span class="kit-cover-tag">${line.code} • Slot ${slotIndex + 1}</span></div>`;
+  const cover = createKitCoverArt('Em breve', `${line.code} • Slot ${slotIndex + 1}`);
 
   const body = document.createElement('div');
   body.className = 'kit-card-body';
