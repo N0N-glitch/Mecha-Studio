@@ -1,12 +1,54 @@
+import * as THREE from 'three';
 import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { RunnerManager } from './runners.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
 
+const STEP_META = {
+  montar: {
+    label: '1. Montar',
+    tag: 'PRÉ-MONTAGEM',
+    title: '1. Montar (Pré-montagem)',
+    desc: 'Etapa estrutural de pré-montagem na interface (não aplicável ao RX-01 nesta base).'
+  },
+  cortar: {
+    label: '2. Cortar',
+    tag: 'CARTELAS / PINOS',
+    title: '2. Cortar',
+    desc: 'Destaque as peças da cartela clicando ou tocando nos pinos laranja.'
+  },
+  encaixar: {
+    label: '3. Encaixar',
+    tag: 'ESTRUTURA UI',
+    title: '3. Encaixar (Montagem)',
+    desc: 'Visualização de estado da etapa de encaixe das peças (placeholder de UI).'
+  },
+  pintar: {
+    label: '4. Pintar',
+    tag: 'ESTRUTURA UI',
+    title: '4. Pintar',
+    desc: 'Visualização de estado da etapa de pintura (placeholder de UI).'
+  },
+  inspecao: {
+    label: '5. Inspeção',
+    tag: 'ESTRUTURA UI',
+    title: '5. Inspeção',
+    desc: 'Visualização de estado da etapa de inspeção (placeholder de UI).'
+  }
+};
+
 const container = document.getElementById('canvas-container');
 const cutCountEl = document.getElementById('cut-count');
 const totalCountEl = document.getElementById('total-count');
 const partsTrayEl = document.getElementById('parts-tray');
+const trayPanelEl = document.getElementById('tray-panel');
+const stagePlaceholderEl = document.getElementById('stage-placeholder');
+const stageTagEl = document.getElementById('stage-placeholder-tag');
+const stageTitleEl = document.getElementById('stage-placeholder-title');
+const stageDescEl = document.getElementById('stage-placeholder-desc');
+const toolLabelEl = document.getElementById('tool-label');
+const stepButtons = Array.from(document.querySelectorAll('.step-btn'));
+const orbitCamBtn = document.getElementById('btn-orbit-camera');
 const resetCamBtn = document.getElementById('btn-reset-camera');
 const toastEl = document.getElementById('toast');
 
@@ -19,7 +61,7 @@ function showToast(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
     toastEl.classList.add('hidden');
-  }, 2400);
+  }, 2200);
 }
 
 function getAllParts(kit) {
@@ -39,7 +81,7 @@ function renderTray(kit) {
   if (detached.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'empty-msg';
-    empty.textContent = 'Clique nos pinos laranja/brancos para cortar com o alicate.';
+    empty.textContent = 'Clique nos pinos laranja para cortar com o alicate.';
     partsTrayEl.appendChild(empty);
     return;
   }
@@ -88,12 +130,66 @@ const runnerManager = new RunnerManager(
 runnerManager.loadKit(KIT_RX01);
 renderTray(KIT_RX01);
 
+function setUiStep(stepKey) {
+  const meta = STEP_META[stepKey] || STEP_META.cortar;
+  state.currentStep = stepKey;
+
+  stepButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.step === stepKey);
+  });
+
+  if (toolLabelEl) {
+    toolLabelEl.innerHTML = `Etapa ativa: <strong>${meta.label}</strong>`;
+  }
+
+  const isCutStep = stepKey === 'cortar';
+  runnerManager.runnerGroup.visible = isCutStep;
+
+  if (trayPanelEl) {
+    trayPanelEl.classList.toggle('hidden', !isCutStep);
+  }
+
+  if (stagePlaceholderEl) {
+    stagePlaceholderEl.classList.toggle('hidden', isCutStep);
+    if (!isCutStep) {
+      if (stageTagEl) stageTagEl.textContent = meta.tag;
+      if (stageTitleEl) stageTitleEl.textContent = meta.title;
+      if (stageDescEl) stageDescEl.textContent = meta.desc;
+    }
+  }
+}
+
+stepButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const step = btn.dataset.step;
+    setUiStep(step);
+    const meta = STEP_META[step];
+    if (meta) {
+      showToast(`UI em ${meta.label}`);
+    }
+  });
+});
+
+if (orbitCamBtn) {
+  orbitCamBtn.addEventListener('click', () => {
+    const offset = studio.camera.position.clone().sub(studio.controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta += Math.PI / 6;
+    offset.setFromSpherical(spherical);
+    studio.camera.position.copy(studio.controls.target).add(offset);
+    studio.controls.update();
+    showToast('Câmera rotacionada');
+  });
+}
+
 if (resetCamBtn) {
   resetCamBtn.addEventListener('click', () => {
     studio.resetCamera();
     showToast('Câmera centralizada');
   });
 }
+
+setUiStep('cortar');
 
 let lastTime = performance.now();
 
