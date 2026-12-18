@@ -1,17 +1,27 @@
 import * as THREE from 'three';
-import { state, resetState } from './state.js';
+import { state, resetState, resetKitSessionState } from './state.js';
 import { createStudio } from './studio.js';
 import { RunnerManager } from './runners.js';
 import { PaintManager, PAINT_PALETTE, FINISH_PRESETS } from './painting.js';
 import { InspectionManager, MAX_INSPECTION_LAMPS } from './inspection.js';
+import { MECHA_LINES, findKitById } from './catalog.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
+
+const libraryViewEl = document.getElementById('kit-library-view');
+const libraryRowsEl = document.getElementById('library-rows');
+const workbenchHudEl = document.getElementById('workbench-hud');
+const btnBackLibrary = document.getElementById('btn-back-library');
+
+const hudKitBadgeEl = document.getElementById('hud-kit-badge');
+const hudKitTitleEl = document.getElementById('hud-kit-title');
+const hudKitSubEl = document.getElementById('hud-kit-sub');
+const stepBarEl = document.getElementById('step-bar');
 
 const container = document.getElementById('canvas-container');
 const cutCountEl = document.getElementById('cut-count');
 const totalCountEl = document.getElementById('total-count');
 const assembledCountEl = document.getElementById('assembled-count');
 const totalAssembledCountEl = document.getElementById('total-assembled-count');
-const stepButtons = Array.from(document.querySelectorAll('.step-btn:not([disabled])'));
 const resetCamBtn = document.getElementById('btn-reset-camera');
 const toastEl = document.getElementById('toast');
 
@@ -45,6 +55,7 @@ const btnHideUi = document.getElementById('btn-hide-ui');
 const lampSelectorRow = document.getElementById('lamp-selector-row');
 const nudgeButtons = Array.from(document.querySelectorAll('.nudge-btn'));
 
+let currentKit = { ...KIT_RX01, code: 'RX-01', line: 'RX', pieceCount: 38, hasPrep: false };
 const cutOrder = [];
 let isTrayExpanded = false;
 let brushHoldTimer = null;
@@ -160,6 +171,13 @@ function createMountedPartMesh(partData) {
   return group;
 }
 
+function clearMountedModel() {
+  while (modelGroup.children.length > 0) {
+    modelGroup.remove(modelGroup.children[0]);
+  }
+  modelGroup.rotation.set(0, 0, 0);
+}
+
 function addPartToModel(partData) {
   if (!partData || modelGroup.getObjectByName(`mounted-${partData.id}`)) return;
   const mesh = createMountedPartMesh(partData);
@@ -235,6 +253,47 @@ function updateCounters(kit) {
   if (totalAssembledCountEl) totalAssembledCountEl.textContent = String(allParts.length);
 }
 
+function getStepsForKit(kit) {
+  const rawSteps = [
+    { key: 'cut', labelBase: 'Corte', requiresPrep: false },
+    { key: 'pre_assembly', labelBase: 'Pré-montagem', requiresPrep: true },
+    { key: 'assemble', labelBase: 'Montagem', requiresPrep: false },
+    { key: 'paint', labelBase: 'Pintura', requiresPrep: false },
+    { key: 'inspect', labelBase: 'Inspeção', requiresPrep: false }
+  ];
+
+  const hasPrep = Boolean(kit && kit.hasPrep);
+  return rawSteps
+    .filter((st) => !st.requiresPrep || hasPrep)
+    .map((st, idx) => ({
+      ...st,
+      label: `${idx + 1}. ${st.labelBase}`
+    }));
+}
+
+function renderStepBar(kit) {
+  if (!stepBarEl) return;
+  stepBarEl.innerHTML = '';
+
+  const steps = getStepsForKit(kit);
+  if (!steps.some((s) => s.key === state.currentStep)) {
+    state.currentStep = steps[0].key;
+  }
+
+  steps.forEach((step) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'step-btn' + (state.currentStep === step.key ? ' active' : '');
+    btn.dataset.step = step.key;
+    btn.textContent = step.label;
+    btn.addEventListener('click', () => {
+      setStep(step.key);
+      showToast(`Etapa ${step.label}`);
+    });
+    stepBarEl.appendChild(btn);
+  });
+}
+
 function renderBottomTray(kit) {
   if (!bottomTrayPanel || !bottomTrayTitle || !bottomTrayEmpty || !bottomTrayList) return;
 
@@ -294,16 +353,17 @@ function renderBottomTray(kit) {
     return;
   }
 
-  if (state.currentStep === 'assemble') {
+  if (state.currentStep === 'pre_assembly' || state.currentStep === 'assemble') {
     bottomTrayPanel.classList.remove('hidden');
-    bottomTrayTitle.textContent = 'Peças para Montagem';
+    bottomTrayTitle.textContent =
+      state.currentStep === 'pre_assembly' ? 'Pré-montagem de Subconjuntos' : 'Peças para Montagem';
 
     const mountable = getSortedMountableParts(allParts);
 
     if (mountable.length === 0) {
       bottomTrayEmpty.textContent =
         state.detachedParts.size === 0
-          ? 'Corte peças na etapa 1. Corte para montar.'
+          ? 'Corte peças na etapa de Corte para avançar.'
           : 'Todas as peças cortadas já foram montadas!';
       bottomTrayEmpty.classList.remove('hidden');
       return;
@@ -479,23 +539,25 @@ function syncInspectionButtons() {
 }
 
 function setStep(stepKey) {
-  const allowed = ['cut', 'assemble', 'paint', 'inspect'];
-  if (!allowed.includes(stepKey)) return;
+  const validSteps = getStepsForKit(currentKit).map((s) => s.key);
+  const nextStep = validSteps.includes(stepKey) ? stepKey : validSteps[0];
 
-  state.currentStep = stepKey;
-  stepButtons.forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.step === stepKey);
-  });
+  state.currentStep = nextStep;
+  if (stepBarEl) {
+    stepBarEl.querySelectorAll('.step-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.step === nextStep);
+    });
+  }
 
-  const isCut = stepKey === 'cut';
-  const isPaint = stepKey === 'paint';
-  const isInspect = stepKey === 'inspect';
+  const isCut = nextStep === 'cut';
+  const isPaint = nextStep === 'paint';
+  const isInspect = nextStep === 'inspect';
 
   runnerManager.runnerGroup.visible = isCut;
   modelGroup.visible = !isCut;
 
   if (isPaint || isInspect) {
-    ensureAssembledModel(KIT_RX01);
+    ensureAssembledModel(currentKit);
   }
 
   if (paintPanel) {
@@ -518,11 +580,198 @@ function setStep(stepKey) {
 
   paintManager.setEnabled(isPaint);
   inspectionManager.setEnabled(isInspect);
-  renderBottomTray(KIT_RX01);
+  renderBottomTray(currentKit);
+}
+
+function updateHudKitHeader(kit) {
+  const firstRunnerLabel = kit.runners?.[0]?.label || 'A';
+  if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
+  if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
+  if (hudKitSubEl) {
+    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${kit.pieceCount || '?'} peças • Cartela ${firstRunnerLabel}`;
+  }
+}
+
+function openKitInWorkbench(kitId) {
+  const kit = findKitById(kitId);
+  currentKit = kit;
+  state.activeKitId = kit.id;
+  state.viewMode = 'workbench';
+
+  resetKitSessionState(kit.hasPrep);
+  cutOrder.length = 0;
+  clearMountedModel();
+  inspectionManager.clearLamps();
+  paintManager.undoStack.length = 0;
+  paintManager.redoStack.length = 0;
+  paintManager.notifyHistoryChange();
+
+  document.body.classList.remove('mode-library');
+  if (libraryViewEl) libraryViewEl.classList.add('hidden');
+  if (workbenchHudEl) workbenchHudEl.classList.remove('hidden');
+
+  updateHudKitHeader(kit);
+  runnerManager.loadKit(kit);
+  updateCounters(kit);
+  setTrayExpanded(false);
+  renderStepBar(kit);
+  renderPalette();
+  updateBrushPreview();
+  setPaintTool('brush');
+  setPaintFinish('standard');
+  renderInspectionLampsUi({ lamps: [], selectedLampId: null });
+  syncInspectionButtons();
+  setStep('cut');
+  studio.resetCamera();
+  showToast(`Bancada: ${kit.name}`);
+}
+
+function showLibrary() {
+  state.viewMode = 'library';
+  state.turntableSpinning = false;
+  state.naturalLightEnabled = true;
+  studio.setNaturalLightEnabled(true);
+  paintManager.setEnabled(false);
+  inspectionManager.setEnabled(false);
+  setUiHidden(false);
+
+  document.body.classList.add('mode-library');
+  if (libraryViewEl) libraryViewEl.classList.remove('hidden');
+  if (workbenchHudEl) workbenchHudEl.classList.add('hidden');
+  if (bottomTrayPanel) bottomTrayPanel.classList.add('hidden');
+  if (paintPanel) paintPanel.classList.add('hidden');
+  if (inspectionPanel) inspectionPanel.classList.add('hidden');
+}
+
+function createKitCard(kit, line) {
+  const card = document.createElement('article');
+  card.className = 'kit-card';
+  card.tabIndex = 0;
+  card.setAttribute('role', 'button');
+  card.setAttribute('aria-label', `Abrir ${kit.name} na bancada`);
+
+  const cover = document.createElement('div');
+  cover.className = 'kit-cover';
+
+  const fallback = document.createElement('div');
+  fallback.className = 'kit-cover-fallback';
+  fallback.innerHTML = `<span class="kit-cover-code">${kit.code || line.code}</span><span class="kit-cover-tag">${line.code} • ${kit.pieceCount || '?'} pçs</span>`;
+  cover.appendChild(fallback);
+
+  if (kit.coverImage) {
+    const img = document.createElement('img');
+    img.src = kit.coverImage;
+    img.alt = kit.name;
+    img.addEventListener('error', () => {
+      img.remove();
+    });
+    cover.appendChild(img);
+  }
+
+  const body = document.createElement('div');
+  body.className = 'kit-card-body';
+
+  const title = document.createElement('div');
+  title.className = 'kit-card-title';
+  title.textContent = kit.name;
+
+  const meta = document.createElement('div');
+  meta.className = 'kit-card-meta';
+  meta.innerHTML = `<span>Linha ${line.code}</span><span>${kit.pieceCount ? `${kit.pieceCount} peças` : line.rangeLabel}</span>`;
+
+  body.append(title, meta);
+  card.append(cover, body);
+
+  const openAction = () => openKitInWorkbench(kit.id);
+  card.addEventListener('click', openAction);
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openAction();
+    }
+  });
+
+  return card;
+}
+
+function createComingSoonCard(line, slotIndex) {
+  const card = document.createElement('article');
+  card.className = 'kit-card coming-soon';
+  card.setAttribute('aria-label', `Em breve na linha ${line.code}`);
+
+  const cover = document.createElement('div');
+  cover.className = 'kit-cover';
+  cover.innerHTML = `<div class="kit-cover-fallback"><span class="kit-cover-code">Em breve</span><span class="kit-cover-tag">${line.code} • Slot ${slotIndex + 1}</span></div>`;
+
+  const body = document.createElement('div');
+  body.className = 'kit-card-body';
+
+  const title = document.createElement('div');
+  title.className = 'kit-card-title';
+  title.textContent = `${line.code} • Em breve`;
+
+  const meta = document.createElement('div');
+  meta.className = 'kit-card-meta';
+  meta.innerHTML = `<span>Linha ${line.code}</span><span>${line.rangeLabel}</span>`;
+
+  body.append(title, meta);
+  card.append(cover, body);
+  return card;
+}
+
+function renderLibraryRows() {
+  if (!libraryRowsEl) return;
+  libraryRowsEl.innerHTML = '';
+
+  MECHA_LINES.forEach((line) => {
+    const rowSection = document.createElement('section');
+    rowSection.className = 'line-row';
+    rowSection.setAttribute('aria-label', line.title);
+
+    const header = document.createElement('div');
+    header.className = 'line-row-header';
+
+    const top = document.createElement('div');
+    top.className = 'line-row-top';
+
+    const h2 = document.createElement('h2');
+    h2.className = 'line-row-title';
+    h2.textContent = line.title;
+
+    const rangePill = document.createElement('span');
+    rangePill.className = 'line-range-pill';
+    rangePill.textContent = line.rangeLabel;
+
+    const prepPill = document.createElement('span');
+    prepPill.className = 'line-prep-pill';
+    prepPill.textContent = line.hasPrep ? 'Com pré-montagem' : 'Sem pré-montagem';
+
+    top.append(h2, rangePill, prepPill);
+
+    const desc = document.createElement('p');
+    desc.className = 'line-row-desc';
+    desc.textContent = line.description;
+
+    header.append(top, desc);
+
+    const rail = document.createElement('div');
+    rail.className = 'line-rail';
+
+    (line.kits || []).forEach((kit) => {
+      rail.appendChild(createKitCard(kit, line));
+    });
+
+    const soonCount = line.comingSoonCount || 2;
+    for (let i = 0; i < soonCount; i++) {
+      rail.appendChild(createComingSoonCard(line, i));
+    }
+
+    rowSection.append(header, rail);
+    libraryRowsEl.appendChild(rowSection);
+  });
 }
 
 resetState();
-cutOrder.length = 0;
 const studio = createStudio(container);
 studio.scene.add(modelGroup);
 
@@ -536,8 +785,8 @@ const runnerManager = new RunnerManager(
       if (partData && partData.id && !cutOrder.includes(partData.id)) {
         cutOrder.push(partData.id);
       }
-      updateCounters(KIT_RX01);
-      renderBottomTray(KIT_RX01);
+      updateCounters(currentKit);
+      renderBottomTray(currentKit);
       showToast(`Peça cortada: ${partData.name}`);
     }
   }
@@ -574,36 +823,20 @@ const inspectionManager = new InspectionManager(
   }
 );
 
-runnerManager.loadKit(KIT_RX01);
-updateCounters(KIT_RX01);
-setTrayExpanded(false);
-renderPalette();
-updateBrushPreview();
-setPaintTool('brush');
-setPaintFinish('standard');
-renderInspectionLampsUi({ lamps: [], selectedLampId: null });
-syncInspectionButtons();
-setStep('cut');
+renderLibraryRows();
+showLibrary();
+
+if (btnBackLibrary) {
+  btnBackLibrary.addEventListener('click', () => {
+    showLibrary();
+  });
+}
 
 if (toggleTrayBtn) {
   toggleTrayBtn.addEventListener('click', () => {
     setTrayExpanded(!isTrayExpanded);
   });
 }
-
-stepButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const step = btn.dataset.step;
-    setStep(step);
-    const labels = {
-      cut: '1. Corte',
-      assemble: '2. Montagem',
-      paint: '3. Pintura',
-      inspect: '4. Inspeção'
-    };
-    showToast(`Etapa ${labels[step] || step}`);
-  });
-});
 
 if (btnToolBrush) {
   btnToolBrush.addEventListener('click', () => {
@@ -711,6 +944,13 @@ if (btnToggleTurntable) {
   });
 }
 
+nudgeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [dx, dy, dz] = (btn.dataset.move || '0,0,0').split(',').map(Number);
+    inspectionManager.moveSelectedLampBy(dx || 0, dy || 0, dz || 0);
+  });
+});
+
 if (btnHideUi) {
   btnHideUi.addEventListener('click', () => {
     setUiHidden(true);
@@ -749,10 +989,12 @@ function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  studio.update();
-  runnerManager.update(dt);
-  inspectionManager.update(dt);
-  studio.renderer.render(studio.scene, studio.camera);
+  if (state.viewMode === 'workbench') {
+    studio.update();
+    runnerManager.update(dt);
+    inspectionManager.update(dt);
+    studio.renderer.render(studio.scene, studio.camera);
+  }
 }
 
 requestAnimationFrame(loop);
