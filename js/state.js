@@ -1,5 +1,5 @@
 export const state = {
-  currentStep: 'cortar', // 'montar' | 'cortar' | 'encaixar' | 'pintar' | 'inspecao'
+  currentStep: 'corte', // 'corte' | 'pre_montagem' | 'montagem' | 'pintura' | 'inspecao'
   activeTool: 'nipper', // 'nipper' | 'sander' | 'brush' | 'airbrush'
   cutGates: new Set(),     // IDs dos pinos já cortados
   detachedParts: new Set(), // IDs das peças já soltas da cartela
@@ -8,7 +8,7 @@ export const state = {
 };
 
 export function resetState() {
-  state.currentStep = 'cortar';
+  state.currentStep = 'corte';
   state.activeTool = 'nipper';
   state.cutGates.clear();
   state.detachedParts.clear();
