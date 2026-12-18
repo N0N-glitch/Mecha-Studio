@@ -203,28 +203,29 @@ body.ui-hidden .toast {
   overflow: hidden;
 }
 
-.kit-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.kit-cover-fallback {
+.kit-cover-art {
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   padding: 10px;
   text-align: center;
-  background: linear-gradient(135deg, rgba(13, 148, 136, 0.25), rgba(15, 23, 42, 0.95));
+  background:
+    radial-gradient(circle at 75% 25%, rgba(20, 184, 166, 0.24), transparent 55%),
+    linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+}
+
+.kit-cover-svg {
+  width: 68px;
+  height: 40px;
+  color: #5eead4;
 }
 
 .kit-cover-code {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 900;
   letter-spacing: 0.8px;
   color: #f8fafc;
@@ -269,6 +270,12 @@ body.ui-hidden .toast {
   width: 100vw;
   height: 100vh;
   z-index: 1;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 /* Painel Superior Escuro Unificado */
