@@ -33,6 +33,8 @@ export const PAINT_PALETTE = [
   '#06b6d4', '#38bdf8', '#2563eb', '#4f46e5', '#8b5cf6', '#ec4899'
 ];
 
+const DRAG_TOLERANCE_PX = 6;
+
 export class PaintManager {
   constructor(scene, camera, domElement, controls, state, targetGroup, callbacks = {}) {
     this.scene = scene;
@@ -47,10 +49,12 @@ export class PaintManager {
     this.pointer = new THREE.Vector2();
     this.enabled = false;
 
+    this.pointerDownInfo = null;
     this.isDrawing = false;
     this.activeMesh = null;
+    this.activeMatIndex = 0;
     this.lastUV = null;
-    this.strokeBeforeImage = null;
+    this.strokeBeforeSnapshot = null;
 
     this.undoStack = [];
     this.redoStack = [];
@@ -63,6 +67,7 @@ export class PaintManager {
     this.enabled = Boolean(enabled);
     if (!this.enabled) {
       this.endStroke();
+      this.pointerDownInfo = null;
       if (this.controls) this.controls.enabled = true;
       this.domElement.style.cursor = 'grab';
     } else {
@@ -82,34 +87,68 @@ export class PaintManager {
     return FINISH_PRESETS[finishKey] || FINISH_PRESETS.standard;
   }
 
-  ensureMeshCanvas(mesh) {
-    if (mesh.userData.paintCanvas && mesh.userData.paintCtx && mesh.userData.paintTexture) {
-      return;
+  getMaterialSlotCount(mesh) {
+    if (mesh.geometry && mesh.geometry.type === 'BoxGeometry') {
+      return 6;
+    }
+    return Array.isArray(mesh.material) ? mesh.material.length : 1;
+  }
+
+  resolveMaterialIndex(mesh, hit) {
+    const slotCount = this.getMaterialSlotCount(mesh);
+    if (slotCount <= 1) return 0;
+    const rawIdx = hit && hit.face && typeof hit.face.materialIndex === 'number'
+      ? hit.face.materialIndex
+      : 0;
+    return Math.max(0, Math.min(slotCount - 1, rawIdx));
+  }
+
+  ensureFaceCanvas(mesh, matIndex) {
+    if (!mesh.userData.facePaintData) {
+      mesh.userData.facePaintData = {};
     }
 
-    const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
+    const slotCount = this.getMaterialSlotCount(mesh);
+    const sourceMaterials = Array.isArray(mesh.material)
+      ? mesh.material
+      : Array.from({ length: slotCount }, () => mesh.material);
 
-    const baseColorHex = '#' + mesh.material.color.getHexString();
-    ctx.fillStyle = baseColorHex;
-    ctx.fillRect(0, 0, size, size);
+    if (!Array.isArray(mesh.material) && slotCount > 1) {
+      mesh.material = sourceMaterials.map((m) => m.clone());
+    }
 
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
+    const targetMat = Array.isArray(mesh.material)
+      ? (mesh.material[matIndex] || mesh.material[0])
+      : mesh.material;
 
-    mesh.material = mesh.material.clone();
-    mesh.material.color.set('#ffffff');
-    mesh.material.map = texture;
-    mesh.material.needsUpdate = true;
+    if (!mesh.userData.facePaintData[matIndex]) {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
 
-    mesh.userData.paintCanvas = canvas;
-    mesh.userData.paintCtx = ctx;
-    mesh.userData.paintTexture = texture;
-    mesh.userData.baseColorHex = baseColorHex;
+      const baseColorHex = '#' + targetMat.color.getHexString();
+      ctx.fillStyle = baseColorHex;
+      ctx.fillRect(0, 0, size, size);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+
+      targetMat.color.set('#ffffff');
+      targetMat.map = texture;
+      targetMat.needsUpdate = true;
+
+      mesh.userData.facePaintData[matIndex] = {
+        canvas,
+        ctx,
+        texture,
+        material: targetMat
+      };
+    }
+
+    return mesh.userData.facePaintData[matIndex];
   }
 
   getPaintableMeshes() {
@@ -161,11 +200,10 @@ export class PaintManager {
     ctx.restore();
   }
 
-  drawSegment(mesh, fromUV, toUV) {
-    const canvas = mesh.userData.paintCanvas;
-    const ctx = mesh.userData.paintCtx;
-    const texture = mesh.userData.paintTexture;
-    if (!canvas || !ctx || !texture) return;
+  drawSegment(mesh, matIndex, fromUV, toUV) {
+    const faceData = this.ensureFaceCanvas(mesh, matIndex);
+    const { canvas, ctx, texture, material } = faceData;
+    if (!canvas || !ctx || !texture || !material) return;
 
     const size = Math.max(4, Number(this.state.brushSize) || 18);
     const color = this.state.paintColor || '#2563eb';
@@ -188,9 +226,22 @@ export class PaintManager {
     }
 
     const finish = this.getFinishProps(this.state.paintFinish);
-    mesh.material.roughness = finish.roughness;
-    mesh.material.metalness = finish.metalness;
+    material.roughness = finish.roughness;
+    material.metalness = finish.metalness;
     texture.needsUpdate = true;
+  }
+
+  captureSnapshot(mesh, matIndex) {
+    const faceData = this.ensureFaceCanvas(mesh, matIndex);
+    const { canvas, ctx, material } = faceData;
+    return {
+      mesh,
+      matIndex,
+      colorHex: '#' + material.color.getHexString(),
+      roughness: material.roughness,
+      metalness: material.metalness,
+      imageData: ctx.getImageData(0, 0, canvas.width, canvas.height)
+    };
   }
 
   pushHistory(entry) {
@@ -211,85 +262,51 @@ export class PaintManager {
     }
   }
 
-  applyAirbrush(mesh) {
-    if (!mesh || !mesh.material) return;
+  applyAirbrush(mesh, matIndex) {
+    if (!mesh) return;
 
     const finish = this.getFinishProps(this.state.paintFinish);
-    const hasCanvas = Boolean(mesh.userData.paintCanvas && mesh.userData.paintCtx);
+    const before = this.captureSnapshot(mesh, matIndex);
+    const faceData = this.ensureFaceCanvas(mesh, matIndex);
+    const { canvas, ctx, texture, material } = faceData;
 
-    const before = {
-      type: 'airbrush',
-      mesh,
-      colorHex: '#' + mesh.material.color.getHexString(),
-      roughness: mesh.material.roughness,
-      metalness: mesh.material.metalness,
-      imageData: hasCanvas
-        ? mesh.userData.paintCtx.getImageData(
-            0,
-            0,
-            mesh.userData.paintCanvas.width,
-            mesh.userData.paintCanvas.height
-          )
-        : null
-    };
+    ctx.fillStyle = this.state.paintColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
 
-    if (hasCanvas) {
-      const { paintCanvas, paintCtx, paintTexture } = mesh.userData;
-      paintCtx.fillStyle = this.state.paintColor;
-      paintCtx.fillRect(0, 0, paintCanvas.width, paintCanvas.height);
-      paintTexture.needsUpdate = true;
-      mesh.material.color.set('#ffffff');
-    } else {
-      mesh.material = mesh.material.clone();
-      mesh.material.color.set(this.state.paintColor);
-    }
+    material.color.set('#ffffff');
+    material.roughness = finish.roughness;
+    material.metalness = finish.metalness;
+    material.needsUpdate = true;
 
-    mesh.material.roughness = finish.roughness;
-    mesh.material.metalness = finish.metalness;
-    mesh.material.needsUpdate = true;
-
-    const after = {
-      type: 'airbrush',
-      mesh,
-      colorHex: '#' + mesh.material.color.getHexString(),
-      roughness: mesh.material.roughness,
-      metalness: mesh.material.metalness,
-      imageData: hasCanvas
-        ? mesh.userData.paintCtx.getImageData(
-            0,
-            0,
-            mesh.userData.paintCanvas.width,
-            mesh.userData.paintCanvas.height
-          )
-        : null
-    };
-
+    const after = this.captureSnapshot(mesh, matIndex);
     this.pushHistory({ type: 'airbrush', before, after });
 
     if (this.callbacks.onAirbrush) {
-      this.callbacks.onAirbrush(mesh, finish);
+      this.callbacks.onAirbrush(mesh, finish, matIndex);
     }
   }
 
   restoreSnapshot(snapshot) {
     if (!snapshot || !snapshot.mesh) return;
-    const mesh = snapshot.mesh;
+    const faceData = this.ensureFaceCanvas(snapshot.mesh, snapshot.matIndex ?? 0);
+    const { ctx, texture, material } = faceData;
 
-    if (snapshot.imageData && mesh.userData.paintCtx && mesh.userData.paintTexture) {
-      mesh.userData.paintCtx.putImageData(snapshot.imageData, 0, 0);
-      mesh.userData.paintTexture.needsUpdate = true;
+    if (snapshot.imageData && ctx && texture) {
+      ctx.putImageData(snapshot.imageData, 0, 0);
+      texture.needsUpdate = true;
     }
 
     if (snapshot.colorHex !== undefined) {
-      mesh.material.color.set(snapshot.colorHex);
+      material.color.set(snapshot.colorHex);
     }
     if (snapshot.roughness !== undefined) {
-      mesh.material.roughness = snapshot.roughness;
+      material.roughness = snapshot.roughness;
     }
     if (snapshot.metalness !== undefined) {
-      mesh.material.metalness = snapshot.metalness;
+      material.metalness = snapshot.metalness;
     }
-    mesh.material.needsUpdate = true;
+    material.needsUpdate = true;
   }
 
   undo() {
@@ -315,78 +332,118 @@ export class PaintManager {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
 
     const hit = this.raycastTarget(event);
-    if (!hit) return;
-
-    if (this.state.paintTool === 'airbrush') {
-      this.applyAirbrush(hit.object);
-      return;
-    }
-
-    if (this.state.paintTool === 'brush' && hit.uv) {
-      const mesh = hit.object;
-      this.ensureMeshCanvas(mesh);
-
-      const { paintCanvas, paintCtx } = mesh.userData;
-      this.strokeBeforeImage = {
-        type: 'brush',
-        mesh,
-        colorHex: '#' + mesh.material.color.getHexString(),
-        roughness: mesh.material.roughness,
-        metalness: mesh.material.metalness,
-        imageData: paintCtx.getImageData(0, 0, paintCanvas.width, paintCanvas.height)
-      };
-
-      this.isDrawing = true;
-      this.activeMesh = mesh;
-      this.lastUV = hit.uv.clone();
-      if (this.controls) this.controls.enabled = false;
-
-      this.drawSegment(mesh, this.lastUV, this.lastUV);
-    }
+    this.pointerDownInfo = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      movedBeyondTolerance: false,
+      hit
+    };
   };
 
   handlePointerMove = (event) => {
-    if (!this.enabled || !this.isDrawing || this.state.paintTool !== 'brush') return;
+    if (!this.enabled) return;
+
+    if (this.pointerDownInfo && this.pointerDownInfo.pointerId === event.pointerId) {
+      const dist = Math.hypot(
+        event.clientX - this.pointerDownInfo.startX,
+        event.clientY - this.pointerDownInfo.startY
+      );
+      if (dist > DRAG_TOLERANCE_PX) {
+        this.pointerDownInfo.movedBeyondTolerance = true;
+      }
+    }
+
+    if (this.state.paintTool !== 'brush') return;
+
     if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
       this.endStroke();
       return;
     }
 
+    if (
+      !this.isDrawing &&
+      this.pointerDownInfo &&
+      this.pointerDownInfo.pointerId === event.pointerId &&
+      this.pointerDownInfo.movedBeyondTolerance &&
+      this.pointerDownInfo.hit &&
+      this.pointerDownInfo.hit.uv
+    ) {
+      const startHit = this.pointerDownInfo.hit;
+      const mesh = startHit.object;
+      const matIndex = this.resolveMaterialIndex(mesh, startHit);
+
+      this.strokeBeforeSnapshot = this.captureSnapshot(mesh, matIndex);
+      this.isDrawing = true;
+      this.activeMesh = mesh;
+      this.activeMatIndex = matIndex;
+      this.lastUV = startHit.uv.clone();
+      if (this.controls) this.controls.enabled = false;
+
+      this.drawSegment(this.activeMesh, this.activeMatIndex, this.lastUV, this.lastUV);
+    }
+
+    if (!this.isDrawing) return;
+
     const hit = this.raycastTarget(event);
     if (!hit || !hit.uv || hit.object !== this.activeMesh) return;
 
-    this.drawSegment(this.activeMesh, this.lastUV, hit.uv);
+    const hitMatIndex = this.resolveMaterialIndex(hit.object, hit);
+    if (hitMatIndex !== this.activeMatIndex) {
+      this.lastUV = hit.uv.clone();
+      return;
+    }
+
+    this.drawSegment(this.activeMesh, this.activeMatIndex, this.lastUV, hit.uv);
     this.lastUV = hit.uv.clone();
   };
 
   endStroke() {
     if (!this.isDrawing) return;
 
-    if (this.activeMesh && this.strokeBeforeImage) {
-      const { paintCanvas, paintCtx } = this.activeMesh.userData;
-      const afterSnapshot = {
-        type: 'brush',
-        mesh: this.activeMesh,
-        colorHex: '#' + this.activeMesh.material.color.getHexString(),
-        roughness: this.activeMesh.material.roughness,
-        metalness: this.activeMesh.material.metalness,
-        imageData: paintCtx.getImageData(0, 0, paintCanvas.width, paintCanvas.height)
-      };
+    if (this.activeMesh && this.strokeBeforeSnapshot) {
+      const afterSnapshot = this.captureSnapshot(this.activeMesh, this.activeMatIndex);
       this.pushHistory({
         type: 'brush',
-        before: this.strokeBeforeImage,
+        before: this.strokeBeforeSnapshot,
         after: afterSnapshot
       });
     }
 
     this.isDrawing = false;
     this.activeMesh = null;
+    this.activeMatIndex = 0;
     this.lastUV = null;
-    this.strokeBeforeImage = null;
+    this.strokeBeforeSnapshot = null;
     if (this.controls) this.controls.enabled = true;
   }
 
-  handlePointerUp = () => {
+  handlePointerUp = (event) => {
+    if (!this.enabled) return;
+
+    const downInfo = this.pointerDownInfo;
+    this.pointerDownInfo = null;
+
+    if (this.state.paintTool === 'airbrush' && downInfo && downInfo.pointerId === event.pointerId) {
+      const dist = Math.hypot(
+        event.clientX - downInfo.startX,
+        event.clientY - downInfo.startY
+      );
+      if (!downInfo.movedBeyondTolerance && dist <= DRAG_TOLERANCE_PX && downInfo.hit) {
+        const mesh = downInfo.hit.object;
+        const matIndex = this.resolveMaterialIndex(mesh, downInfo.hit);
+        this.applyAirbrush(mesh, matIndex);
+      }
+      return;
+    }
+
+    if (this.state.paintTool === 'brush') {
+      this.endStroke();
+    }
+  };
+
+  handlePointerCancel = () => {
+    this.pointerDownInfo = null;
     this.endStroke();
   };
 
@@ -394,6 +451,6 @@ export class PaintManager {
     this.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.domElement.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
-    window.addEventListener('pointercancel', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerCancel);
   }
 }
