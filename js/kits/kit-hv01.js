@@ -6,6 +6,7 @@ export const KIT_HV01 = {
   lineCode: 'HV',
   difficulty: 'Avançado',
   partCount: 460,
+  hasBoxArt: true,
   summary:
     'Tanque pesado blindado em verde-oliva, grafite e acentos âmbar, com canhão pesado no braço direito e escudo no esquerdo.',
   hasPrep: true,
