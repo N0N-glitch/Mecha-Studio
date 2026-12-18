@@ -430,7 +430,7 @@ function setTrayExpanded(expanded) {
 function updateHudKitHeader(kit) {
   const runners = kit.runners || [];
   const activeRunner = runners[state.activeRunnerIndex] || runners[0];
-  const activeTag = activeRunner?.tag || activeRunner?.label || 'RX-A1';
+  const activeTag = activeRunner?.tag || activeRunner?.label || 'RX-01A';
   const totalPieces = getKitTotalPieces(kit);
 
   if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
