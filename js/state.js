@@ -1,6 +1,9 @@
 export const state = {
-  currentStep: 'cut', // 'cut' | 'assemble' | 'paint' | 'inspect'
-  activeTool: 'nipper', // 'nipper' | 'sander' | 'brush' | 'airbrush'
+  viewMode: 'library',     // 'library' | 'workbench'
+  activeKitId: 'rx-01',
+  kitHasPrep: false,
+  currentStep: 'cut',      // 'cut' | 'pre_assembly' | 'assemble' | 'paint' | 'inspect'
+  activeTool: 'nipper',    // 'nipper' | 'sander' | 'brush' | 'airbrush'
   cutGates: new Set(),     // IDs dos pinos já cortados
   detachedParts: new Set(), // IDs das peças já soltas da cartela
   sandedParts: new Set(),   // Reservado para lixa
@@ -15,7 +18,8 @@ export const state = {
   uiHidden: false
 };
 
-export function resetState() {
+export function resetKitSessionState(hasPrep = false) {
+  state.kitHasPrep = Boolean(hasPrep);
   state.currentStep = 'cut';
   state.activeTool = 'nipper';
   state.cutGates.clear();
@@ -30,4 +34,10 @@ export function resetState() {
   state.naturalLightEnabled = true;
   state.turntableSpinning = false;
   state.uiHidden = false;
+}
+
+export function resetState() {
+  state.viewMode = 'library';
+  state.activeKitId = 'rx-01';
+  resetKitSessionState(false);
 }
