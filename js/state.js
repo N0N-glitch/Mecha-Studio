@@ -7,10 +7,10 @@ export const state = {
   kitHasPrep: false,
   currentStep: 'cut',         // 'cut' | 'pre_assembly' | 'assemble' | 'paint' | 'inspect'
   activeTool: 'nipper',       // 'nipper' | 'sander' | 'brush' | 'airbrush'
-  cutGates: new Set(),        // IDs dos pinos já cortados
-  detachedParts: new Set(),   // IDs das peças já soltas da cartela
+  cutGates: new Set(),        // IDs únicos dos pinos já cortados
+  detachedParts: new Set(),   // IDs únicos das peças já soltas da cartela
   sandedParts: new Set(),     // Reservado para lixa
-  assembledParts: new Set(),  // IDs das peças já montadas
+  assembledParts: new Set(),  // IDs únicos das peças já montadas
   pendingGuidePartId: null,   // ID da peça atualmente com guia azul semitransparente na cena
   paintTool: 'brush',         // 'brush' | 'airbrush'
   paintFinish: 'standard',    // 'standard' | 'matte' | 'glossy' | 'metallic'
