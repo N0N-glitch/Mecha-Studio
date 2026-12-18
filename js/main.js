@@ -177,9 +177,9 @@ function createPartGeometryGroup(partData, options = {}) {
     case 'footLeft':
     case 'footRight': {
       const side = partData.geometryType === 'footLeft' ? -1 : 1;
-      addMesh(new THREE.BoxGeometry(0.36, 0.1, 0.64), [0, 0, 0], null, subName(0, 'Solado'), darkMat);
-      addMesh(new THREE.BoxGeometry(0.32, 0.14, 0.38), [0, 0.11, 0.12], [-0.08, 0, 0], subName(1, 'Peito do Pé'));
-      addMesh(new THREE.BoxGeometry(0.1, 0.12, 0.22), [side * 0.11, 0.14, -0.14], null, `${partData.name} Calcanhar`, accentMat);
+      addMesh(new THREE.BoxGeometry(0.36, 0.09, 0.64), [0, 0, 0], null, subName(0, 'Solado'), darkMat);
+      addMesh(new THREE.BoxGeometry(0.32, 0.14, 0.38), [0, 0.1, 0.12], [-0.1, 0, 0], subName(1, 'Peito do Pé'));
+      addMesh(new THREE.BoxGeometry(0.11, 0.12, 0.22), [side * 0.11, 0.13, -0.14], null, subName(2, 'Calcanhar'), accentMat);
       break;
     }
     case 'shinLeft':
@@ -430,13 +430,16 @@ function setTrayExpanded(expanded) {
 function updateHudKitHeader(kit) {
   const runners = kit.runners || [];
   const activeRunner = runners[state.activeRunnerIndex] || runners[0];
-  const activeTag = activeRunner?.tag || activeRunner?.label || 'RX-M1';
+  const activeTag = activeRunner?.tag || activeRunner?.label || 'RX-A1';
   const totalPieces = getKitTotalPieces(kit);
 
   if (hudKitBadgeEl) hudKitBadgeEl.textContent = kit.code || kit.id.toUpperCase();
   if (hudKitTitleEl) hudKitTitleEl.textContent = kit.name;
   if (hudKitSubEl) {
-    hudKitSubEl.textContent = `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${activeTag}`;
+    hudKitSubEl.textContent =
+      state.currentStep === 'cut'
+        ? `Linha ${kit.line || 'RX'} • ${totalPieces} peças • Cartela ${activeTag}`
+        : `Linha ${kit.line || 'RX'} • ${totalPieces} peças`;
   }
 }
 
@@ -444,8 +447,9 @@ function renderRunnerSelector(kit) {
   if (!runnerSelectorBarEl) return;
   runnerSelectorBarEl.innerHTML = '';
 
+  const isCutStep = state.currentStep === 'cut';
   const runners = kit.runners || [];
-  if (!state.hudMinimized || runners.length === 0) {
+  if (!isCutStep || !state.hudMinimized || runners.length === 0) {
     runnerSelectorBarEl.classList.add('hidden');
     return;
   }
@@ -456,8 +460,9 @@ function renderRunnerSelector(kit) {
     btn.type = 'button';
     const isActive = idx === state.activeRunnerIndex;
     btn.className = 'runner-chip-btn' + (isActive ? ' active' : '');
-    const partCount = (runner.parts || []).length;
-    btn.textContent = `${runner.tag || runner.label} (${partCount})`;
+    const parts = runner.parts || [];
+    const cutInRunner = parts.filter((p) => state.detachedParts.has(p.id)).length;
+    btn.textContent = `${runner.tag || runner.label} (${cutInRunner}/${parts.length})`;
     btn.addEventListener('click', () => {
       state.activeRunnerIndex = idx;
       if (runnerManager && typeof runnerManager.setActiveRunner === 'function') {
@@ -471,12 +476,13 @@ function renderRunnerSelector(kit) {
   });
 }
 
-function setHudMinimized(minimized) {
-  state.hudMinimized = Boolean(minimized);
-  if (hudPanelEl) {
-    hudPanelEl.classList.toggle('minimized', state.hudMinimized);
+function syncHudCartelaControls() {
+  const isCutStep = state.currentStep === 'cut';
+  if (!isCutStep) {
+    state.hudMinimized = false;
   }
   if (btnToggleHud) {
+    btnToggleHud.classList.toggle('hidden', !isCutStep);
     btnToggleHud.textContent = state.hudMinimized ? '+' : '-';
     btnToggleHud.setAttribute('aria-expanded', String(!state.hudMinimized));
     btnToggleHud.setAttribute(
@@ -484,7 +490,20 @@ function setHudMinimized(minimized) {
       state.hudMinimized ? 'Expandir painel superior' : 'Minimizar painel superior'
     );
   }
+  if (hudPanelEl) {
+    hudPanelEl.classList.toggle('minimized', isCutStep && state.hudMinimized);
+  }
   renderRunnerSelector(currentKit);
+}
+
+function setHudMinimized(minimized) {
+  if (state.currentStep !== 'cut') {
+    state.hudMinimized = false;
+    syncHudCartelaControls();
+    return;
+  }
+  state.hudMinimized = Boolean(minimized);
+  syncHudCartelaControls();
 }
 
 function updateCounters(kit) {
@@ -812,6 +831,8 @@ function setStep(stepKey) {
 
   const nextStep = state.currentStep;
   renderStepBar(currentKit);
+  syncHudCartelaControls();
+  updateHudKitHeader(currentKit);
 
   const isCut = nextStep === 'cut';
   const isAssembleStep = nextStep === 'assemble' || nextStep === 'pre_assembly';
@@ -820,6 +841,9 @@ function setStep(stepKey) {
 
   if (runnerManager && runnerManager.runnerGroup) {
     runnerManager.runnerGroup.visible = isCut;
+    if (isCut && typeof runnerManager.setActiveRunner === 'function') {
+      runnerManager.setActiveRunner(state.activeRunnerIndex);
+    }
   }
 
   if (!isAssembleStep) {
@@ -828,7 +852,6 @@ function setStep(stepKey) {
     guideGroup.visible = guideGroup.children.length > 0;
   }
 
-  // Mostra apenas o que foi realmente montado até o momento; nunca exibe robô pronto sem peças montadas.
   modelGroup.visible = !isCut && modelGroup.children.length > 0;
 
   if (paintPanel) {
@@ -897,8 +920,6 @@ function openKitInWorkbench(kitId) {
   if (libraryViewEl) libraryViewEl.classList.add('hidden');
   if (workbenchHudEl) workbenchHudEl.classList.remove('hidden');
 
-  setHudMinimized(false);
-  updateHudKitHeader(kit);
   if (runnerManager && typeof runnerManager.loadKit === 'function') {
     runnerManager.loadKit(kit);
   }
@@ -1102,6 +1123,7 @@ const runnerManager = new RunnerManager(
         cutOrder.push(partData.id);
       }
       updateCounters(currentKit);
+      renderRunnerSelector(currentKit);
       renderBottomTray(currentKit);
       showToast(`Peça cortada: ${partData.name}`);
     }
