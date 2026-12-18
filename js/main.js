@@ -2,6 +2,7 @@ import { state, resetState } from './state.js';
 import { createStudio } from './studio.js';
 import { KIT_RX01 } from './kits/kit-rx01.js';
 import { KIT_MG02 } from './kits/kit-mg02.js';
+import { KIT_HV01 } from './kits/kit-hv01.js';
 import { RunnerManager } from './runners.js';
 import { AssemblyManager } from './assembly.js';
 import { PaintingManager, PAINT_COLORS, PAINT_FINISHES } from './painting.js';
@@ -54,7 +55,8 @@ const KIT_LINES = [
 
 const KITS = [
   { ...KIT_RX01, lineCode: 'RX', difficulty: 'Básico' },
-  { ...KIT_MG02, lineCode: 'MG', difficulty: 'Intermediário' }
+  { ...KIT_MG02, lineCode: 'MG', difficulty: 'Intermediário' },
+  { ...KIT_HV01, lineCode: 'HV', difficulty: 'Avançado' }
 ];
 
 let currentKit = KITS[0];
@@ -623,7 +625,8 @@ function openLibrary() {
 }
 
 function createKitCardElement(kit) {
-  const partCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+  const interactivePartCount = kit.runners.reduce((acc, r) => acc + r.parts.length, 0);
+  const displayedPartCount = kit.partCount || interactivePartCount;
   const runnerCount = kit.runners.length;
   const prepLabel = kit.hasPrep ? 'Com Pré-Montagem' : 'Sem Pré-Montagem';
 
@@ -651,7 +654,7 @@ function createKitCardElement(kit) {
 
       <h3>${kit.name}</h3>
       <p>${kit.summary}</p>
-      <div class="kit-meta">${prepLabel} • ${runnerCount} cartela(s) • ${partCount} peças</div>
+      <div class="kit-meta">${prepLabel} • ${runnerCount} cartela(s) • ${displayedPartCount} peças</div>
     </div>
     <button type="button" class="kit-open-btn">Abrir na Bancada</button>
   `;
