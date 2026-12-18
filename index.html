@@ -31,15 +31,34 @@
 
         <div class="hud-meta">
           <span class="counter-box">Cort.: <strong id="cut-count">0</strong> / <span id="total-count">2</span></span>
+          <span class="counter-box">Mont.: <strong id="assembled-count">0</strong> / <span id="total-assembled-count">2</span></span>
           <button id="btn-reset-camera" type="button" class="cam-btn" title="Centralizar câmera">
             ↺ Câmera
           </button>
         </div>
       </div>
 
-      <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio"></nav>
+      <nav id="step-bar" class="step-bar" aria-label="Etapas do estúdio">
+        <button type="button" class="step-btn active" data-step="cut">1. Corte</button>
+        <button type="button" class="step-btn" data-step="assemble">2. Montagem</button>
+        <button type="button" class="step-btn" data-step="paint" disabled title="Fora do escopo por enquanto">3. Pintura</button>
+        <button type="button" class="step-btn" data-step="inspect" disabled title="Fora do escopo por enquanto">4. Inspeção</button>
+      </nav>
     </div>
   </header>
+
+  <section id="bottom-tray-panel" class="bottom-tray collapsed" aria-label="Painel inferior de peças">
+    <div class="bottom-tray-header">
+      <h2 id="bottom-tray-title">Peças Cortadas</h2>
+      <button id="btn-toggle-tray" type="button" class="tray-toggle-btn" aria-expanded="false" aria-label="Expandir painel">
+        +
+      </button>
+    </div>
+    <div id="bottom-tray-body" class="bottom-tray-body">
+      <p id="bottom-tray-empty" class="tray-empty">Nenhuma peça cortada ainda.</p>
+      <ul id="bottom-tray-list" class="tray-list"></ul>
+    </div>
+  </section>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
