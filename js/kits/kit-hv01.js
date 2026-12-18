@@ -46,7 +46,7 @@ export const KIT_HV01 = {
       label: 'T',
       title: 'Tronco, Cabeça e Saias Blindadas',
       color: '#5a6b3c',
-      origin: [-1.6, 1.7, 0],
+      origin: [-1.55, 1.65, 0],
       parts: [
         {
           id: 'hv_head_visor',
@@ -54,9 +54,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-torso',
           color: '#f59e0b',
           partType: 'head',
-          runnerPos: [-0.7, 0.65, 0],
+          runnerPos: [-0.62, 0.58, 0],
           localOffset: [0, 0.72, 0.04],
-          scale: [0.85, 0.82, 0.9]
+          scale: [0.88, 0.85, 0.92]
         },
         {
           id: 'hv_chest_armor',
@@ -64,9 +64,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-torso',
           color: '#5a6b3c',
           partType: 'torso',
-          runnerPos: [0.65, 0.65, 0],
+          runnerPos: [0.62, 0.58, 0],
           localOffset: [0, 0, 0],
-          scale: [1.34, 1.18, 1.15]
+          scale: [1.32, 1.16, 1.14]
         }
       ]
     },
@@ -75,7 +75,7 @@ export const KIT_HV01 = {
       label: 'P',
       title: 'Pernas Super Pesadas e Pés',
       color: '#4f5e34',
-      origin: [1.6, 1.7, 0],
+      origin: [1.55, 1.65, 0],
       parts: [
         {
           id: 'hv_leg_right',
@@ -83,9 +83,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-legs',
           color: '#4f5e34',
           partType: 'leg_right',
-          runnerPos: [-0.68, -0.55, 0],
-          localOffset: [-0.56, -1.12, 0],
-          scale: [1.28, 1.16, 1.32]
+          runnerPos: [-0.62, -0.52, 0],
+          localOffset: [-0.54, -1.12, 0],
+          scale: [1.26, 1.15, 1.28]
         },
         {
           id: 'hv_leg_left',
@@ -93,9 +93,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-legs',
           color: '#4f5e34',
           partType: 'leg_left',
-          runnerPos: [0.68, -0.55, 0],
-          localOffset: [0.56, -1.12, 0],
-          scale: [1.28, 1.16, 1.32]
+          runnerPos: [0.62, -0.52, 0],
+          localOffset: [0.54, -1.12, 0],
+          scale: [1.26, 1.15, 1.28]
         }
       ]
     },
@@ -104,7 +104,7 @@ export const KIT_HV01 = {
       label: 'A',
       title: 'Ombreira Direita e Canhão Pesado',
       color: '#3f474e',
-      origin: [-1.6, -1.3, 0],
+      origin: [-1.55, -1.25, 0],
       parts: [
         {
           id: 'hv_shoulder_right',
@@ -112,9 +112,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-right-arm',
           color: '#5a6b3c',
           partType: 'arm_right',
-          runnerPos: [-0.68, 0.45, 0],
+          runnerPos: [-0.62, 0.42, 0],
           localOffset: [0, 0.24, 0],
-          scale: [1.25, 1.05, 1.22]
+          scale: [1.22, 1.05, 1.2]
         },
         {
           id: 'hv_heavy_cannon',
@@ -122,9 +122,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-right-arm',
           color: '#374151',
           partType: 'arm_right',
-          runnerPos: [0.68, 0.45, 0],
+          runnerPos: [0.62, 0.42, 0],
           localOffset: [-0.06, -0.42, 0.24],
-          scale: [0.95, 1.25, 1.35]
+          scale: [0.96, 1.22, 1.32]
         }
       ]
     },
@@ -133,7 +133,7 @@ export const KIT_HV01 = {
       label: 'E',
       title: 'Ombreira Esquerda e Placa/Escudo',
       color: '#5a6b3c',
-      origin: [1.6, -1.3, 0],
+      origin: [1.55, -1.25, 0],
       parts: [
         {
           id: 'hv_shoulder_left',
@@ -141,9 +141,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-left-shield',
           color: '#5a6b3c',
           partType: 'arm_left',
-          runnerPos: [-0.68, -0.55, 0],
+          runnerPos: [-0.62, -0.48, 0],
           localOffset: [0, 0.24, 0],
-          scale: [1.25, 1.05, 1.22]
+          scale: [1.22, 1.05, 1.2]
         },
         {
           id: 'hv_arm_shield',
@@ -151,9 +151,9 @@ export const KIT_HV01 = {
           subAssemblyId: 'sub-left-shield',
           color: '#4b5832',
           partType: 'arm_left',
-          runnerPos: [0.68, -0.55, 0],
+          runnerPos: [0.62, -0.48, 0],
           localOffset: [0.22, -0.34, 0.16],
-          scale: [0.92, 1.22, 1.18]
+          scale: [0.94, 1.2, 1.16]
         }
       ]
     }
