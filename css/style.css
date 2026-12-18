@@ -432,6 +432,10 @@ body.ui-hidden .toast {
   text-align: center;
 }
 
+.hud-min-btn.hidden {
+  display: none;
+}
+
 .cam-btn:hover,
 .hud-min-btn:hover {
   background: #0d9488;
