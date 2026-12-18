@@ -42,7 +42,7 @@
         <button type="button" class="step-btn active" data-step="cut">1. Corte</button>
         <button type="button" class="step-btn" data-step="assemble">2. Montagem</button>
         <button type="button" class="step-btn" data-step="paint">3. Pintura</button>
-        <button type="button" class="step-btn" data-step="inspect" disabled title="Em breve">4. Inspeção</button>
+        <button type="button" class="step-btn" data-step="inspect">4. Inspeção</button>
       </nav>
     </div>
   </header>
@@ -63,7 +63,6 @@
 
   <!-- Painel Inferior de Pintura (Etapa 3) -->
   <section id="paint-panel" class="paint-panel hidden" aria-label="Painel de pintura">
-    <!-- Popover de configuração do Pincel (press-and-hold) -->
     <div id="brush-popover" class="brush-popover hidden" role="dialog" aria-label="Configurações do pincel">
       <div class="popover-title">Ponta do Pincel</div>
       <div class="brush-shapes">
@@ -105,6 +104,40 @@
     </div>
 
     <div id="paint-palette-grid" class="paint-palette-grid" aria-label="Paleta de cores"></div>
+  </section>
+
+  <!-- Painel Inferior de Inspeção (Etapa 4) -->
+  <section id="inspection-panel" class="inspection-panel hidden" aria-label="Controles de inspeção">
+    <div class="inspection-actions-row">
+      <button id="btn-add-lamp" type="button" class="insp-btn primary">
+        + Lâmpada (<span id="lamp-count">0</span>/3)
+      </button>
+      <button id="btn-clear-lamps" type="button" class="insp-btn">
+        Limpar Luzes
+      </button>
+      <button id="btn-toggle-natural-light" type="button" class="insp-btn active">
+        Luz Natural: ON
+      </button>
+      <button id="btn-toggle-turntable" type="button" class="insp-btn">
+        Girar na Base
+      </button>
+      <button id="btn-hide-ui" type="button" class="insp-btn">
+        Esconder UI
+      </button>
+    </div>
+
+    <div id="lamp-selector-row" class="lamp-selector-row">
+      <span class="insp-hint">Segure na lâmpada na cena para arrastar ou use os ajustes abaixo:</span>
+    </div>
+
+    <div id="lamp-nudge-row" class="lamp-nudge-row">
+      <button type="button" class="nudge-btn" data-move="-0.35,0,0">← Esq</button>
+      <button type="button" class="nudge-btn" data-move="0.35,0,0">Dir →</button>
+      <button type="button" class="nudge-btn" data-move="0,0.35,0">↑ Subir</button>
+      <button type="button" class="nudge-btn" data-move="0,-0.35,0">↓ Descer</button>
+      <button type="button" class="nudge-btn" data-move="0,0,-0.45">Atrás</button>
+      <button type="button" class="nudge-btn" data-move="0,0,0.45">Frente</button>
+    </div>
   </section>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
