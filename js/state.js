@@ -1,31 +1,36 @@
 export const state = {
-  viewMode: 'library',     // 'library' | 'workbench'
+  viewMode: 'library',        // 'library' | 'workbench'
   activeKitId: 'rx-01',
+  kitHasPreAssembly: false,
   kitHasPrep: false,
-  currentStep: 'cut',      // 'cut' | 'pre_assembly' | 'assemble' | 'paint' | 'inspect'
-  activeTool: 'nipper',    // 'nipper' | 'sander' | 'brush' | 'airbrush'
-  cutGates: new Set(),     // IDs dos pinos já cortados
-  detachedParts: new Set(), // IDs das peças já soltas da cartela
-  sandedParts: new Set(),   // Reservado para lixa
-  assembledParts: new Set(), // IDs das peças já montadas
-  paintTool: 'brush',       // 'brush' | 'airbrush'
-  paintFinish: 'standard',  // 'standard' | 'matte' | 'glossy' | 'metallic'
+  currentStep: 'cut',         // 'cut' | 'pre_assembly' | 'assemble' | 'paint' | 'inspect'
+  activeTool: 'nipper',       // 'nipper' | 'sander' | 'brush' | 'airbrush'
+  cutGates: new Set(),        // IDs dos pinos já cortados
+  detachedParts: new Set(),   // IDs das peças já soltas da cartela
+  sandedParts: new Set(),     // Reservado para lixa
+  assembledParts: new Set(),  // IDs das peças já montadas
+  pendingGuidePartId: null,   // ID da peça atualmente com guia azul semitransparente na cena
+  paintTool: 'brush',         // 'brush' | 'airbrush'
+  paintFinish: 'standard',    // 'standard' | 'matte' | 'glossy' | 'metallic'
   paintColor: '#2563eb',
-  brushShape: 'circle',     // 'circle' | 'square' | 'triangle'
+  brushShape: 'circle',       // 'circle' | 'square' | 'triangle'
   brushSize: 18,
   naturalLightEnabled: true,
   turntableSpinning: false,
   uiHidden: false
 };
 
-export function resetKitSessionState(hasPrep = false) {
-  state.kitHasPrep = Boolean(hasPrep);
+export function resetKitSessionState(hasPreAssembly = false) {
+  const prep = Boolean(hasPreAssembly);
+  state.kitHasPreAssembly = prep;
+  state.kitHasPrep = prep;
   state.currentStep = 'cut';
   state.activeTool = 'nipper';
   state.cutGates.clear();
   state.detachedParts.clear();
   state.sandedParts.clear();
   state.assembledParts.clear();
+  state.pendingGuidePartId = null;
   state.paintTool = 'brush';
   state.paintFinish = 'standard';
   state.paintColor = '#2563eb';
