@@ -86,17 +86,81 @@ const RX01_CANONICAL_MOUNTS = {
   'rx01-b-weapon': [0.64, 0.8, 0.04]
 };
 
+// Metade superior com 3 slots (x: -2.4, 0, 2.4; z: -1.25) e metade inferior contínua com 2 peças (x: -1.75, 1.75; z: 1.25)
+const RX01_RUNNER_SLOT_POSITIONS = [
+  { x: -2.4, y: 0.16, z: -1.25 },
+  { x: 0.0, y: 0.16, z: -1.25 },
+  { x: 2.4, y: 0.16, z: -1.25 },
+  { x: -1.75, y: 0.16, z: 1.25 },
+  { x: 1.75, y: 0.16, z: 1.25 }
+];
+
+// Quantidade variada de lados conectados (1 a 4 gates) por peça em cada cartela
+const RX01_RUNNER_GATE_SIDES = {
+  'rx01-a': [
+    ['left'],
+    ['up', 'right'],
+    ['left', 'down', 'right'],
+    ['up', 'left', 'down', 'right'],
+    ['up', 'down']
+  ],
+  'rx01-b': [
+    ['up', 'left', 'right'],
+    ['left'],
+    ['up', 'left', 'down', 'right'],
+    ['up', 'right'],
+    ['down', 'right']
+  ],
+  'rx01-c': [
+    ['up', 'left', 'down', 'right'],
+    ['right'],
+    ['up', 'left'],
+    ['left', 'down', 'right'],
+    ['up', 'down']
+  ],
+  'rx01-d': [
+    ['up', 'right'],
+    ['up', 'left', 'down', 'right'],
+    ['down'],
+    ['up', 'left', 'right'],
+    ['left', 'down']
+  ],
+  'rx01-e': [
+    ['left', 'down'],
+    ['up', 'right'],
+    ['up', 'left', 'down', 'right'],
+    ['right'],
+    ['up', 'left', 'down']
+  ]
+};
+
 function buildRefinedKit(rawKit) {
   if (!rawKit || rawKit.id !== 'rx-01') return rawKit;
   return {
     ...rawKit,
-    runners: (rawKit.runners || []).map((runner) => ({
-      ...runner,
-      parts: (runner.parts || []).map((part) => ({
-        ...part,
-        mountPos: RX01_CANONICAL_MOUNTS[part.id] || part.mountPos
-      }))
-    }))
+    runners: (rawKit.runners || []).map((runner) => {
+      const sideMatrix = RX01_RUNNER_GATE_SIDES[runner.id] || RX01_RUNNER_GATE_SIDES['rx01-a'];
+      return {
+        ...runner,
+        parts: (runner.parts || []).map((part, idx) => {
+          const slotPos = RX01_RUNNER_SLOT_POSITIONS[idx] || part.position;
+          const sides = sideMatrix[idx] || ['right'];
+          const gates = sides.map((side, gIdx) => {
+            const existingGate = (part.gates || [])[gIdx];
+            return {
+              id: existingGate?.id || `${part.id}-gate-${gIdx + 1}`,
+              side
+            };
+          });
+          return {
+            ...part,
+            position: { ...slotPos },
+            mountPos: RX01_CANONICAL_MOUNTS[part.id] || part.mountPos,
+            gates
+          };
+        })
+      };
+    })
   };
 }
 
@@ -346,7 +410,6 @@ function createPartGeometryGroup(partData, options = {}) {
     }
     case 'weapon':
     default: {
-      // Rifle apontado para baixo ao lado do braço direito em pose de descanso/inspeção
       addMesh(new THREE.BoxGeometry(0.12, 0.54, 0.16), [0, 0.04, 0.02], null, subName(0, 'Corpo do Rifle'), frameDarkMat);
       addMesh(new THREE.BoxGeometry(0.08, 0.18, 0.08), [0, 0.06, -0.08], null, subName(1, 'Mira Lateral'), whiteArmorMat);
       addMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 12), [0, -0.34, 0.02], null, subName(2, 'Cano para Baixo'), frameDarkMat);
