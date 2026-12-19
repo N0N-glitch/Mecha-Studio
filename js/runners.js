@@ -220,49 +220,46 @@ export class RunnerManager {
     return group;
   }
 
-  _resolveGridAnchor(startVec, width, depth, borderThick) {
+  _resolveDirectionAnchor(partCenter, dirKey, width, depth, borderThick) {
     const halfW = width / 2 - borderThick / 2;
     const halfD = depth / 2 - borderThick / 2;
-    const colXs = [-halfW, -width / 6, width / 6, halfW];
-    const rowZs = [-halfD, 0, halfD];
+    const colLeftX = -width / 6;
+    const colRightX = width / 6;
+    const midZ = 0;
 
-    let bestPt = new THREE.Vector3(halfW, 0.16, startVec.z);
-    let bestDistSq = Infinity;
-
-    for (let i = 0; i < colXs.length - 1; i++) {
-      const x0 = colXs[i];
-      const x1 = colXs[i + 1];
-      if (startVec.x >= x0 - 0.05 && startVec.x <= x1 + 0.05) {
-        for (let j = 0; j < rowZs.length - 1; j++) {
-          const z0 = rowZs[j];
-          const z1 = rowZs[j + 1];
-          if (startVec.z >= z0 - 0.05 && startVec.z <= z1 + 0.05) {
-            const candidates = [
-              new THREE.Vector3(x0, 0.16, startVec.z),
-              new THREE.Vector3(x1, 0.16, startVec.z),
-              new THREE.Vector3(startVec.x, 0.16, z0),
-              new THREE.Vector3(startVec.x, 0.16, z1)
-            ];
-            for (const c of candidates) {
-              const dSq = c.distanceToSquared(new THREE.Vector3(startVec.x, 0.16, startVec.z));
-              if (dSq < bestDistSq) {
-                bestDistSq = dSq;
-                bestPt = c;
-              }
-            }
-          }
-        }
+    if (partCenter.z < midZ) {
+      // Metade superior: 3 colunas ([-halfW, colLeftX], [colLeftX, colRightX], [colRightX, halfW])
+      let leftWall = -halfW;
+      let rightWall = halfW;
+      if (partCenter.x < colLeftX) {
+        leftWall = -halfW;
+        rightWall = colLeftX;
+      } else if (partCenter.x < colRightX) {
+        leftWall = colLeftX;
+        rightWall = colRightX;
+      } else {
+        leftWall = colRightX;
+        rightWall = halfW;
       }
+
+      if (dirKey === 'left') return new THREE.Vector3(leftWall, 0.17, partCenter.z);
+      if (dirKey === 'right') return new THREE.Vector3(rightWall, 0.17, partCenter.z);
+      if (dirKey === 'up') return new THREE.Vector3(partCenter.x, 0.17, -halfD);
+      return new THREE.Vector3(partCenter.x, 0.17, midZ);
     }
 
-    return bestPt;
+    // Metade inferior: borda única contínua sem divisórias verticais internas
+    if (dirKey === 'left') return new THREE.Vector3(-halfW, 0.17, partCenter.z);
+    if (dirKey === 'right') return new THREE.Vector3(halfW, 0.17, partCenter.z);
+    if (dirKey === 'up') return new THREE.Vector3(partCenter.x, 0.17, midZ);
+    return new THREE.Vector3(partCenter.x, 0.17, halfD);
   }
 
   _createSprueGateRod(startVec, endVec, gateMat) {
     const p0 = new THREE.Vector3(startVec.x, 0.17, startVec.z);
     const p1 = new THREE.Vector3(endVec.x, 0.17, endVec.z);
     const dir = new THREE.Vector3().subVectors(p1, p0);
-    const len = Math.max(dir.length(), 0.25);
+    const len = Math.max(dir.length(), 0.24);
 
     const barGeo = new THREE.BoxGeometry(0.11, 0.11, len);
     const gMesh = new THREE.Mesh(barGeo, gateMat.clone());
@@ -300,6 +297,7 @@ export class RunnerManager {
     const borderHeight = thickness;
     const halfW = width / 2 - borderThick / 2;
     const halfD = depth / 2 - borderThick / 2;
+    const topHalfDepth = depth / 2 - borderThick;
 
     const topBar = new THREE.Mesh(
       new THREE.BoxGeometry(width, borderHeight, borderThick),
@@ -325,20 +323,22 @@ export class RunnerManager {
     );
     rightBar.position.set(halfW, borderHeight / 2, 0);
 
-    const colLeftStrut = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, borderHeight, depth - borderThick * 2),
+    // Divisórias verticais apenas na metade superior (3 divisões)
+    const upperLeftStrut = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, borderHeight, topHalfDepth),
       frameMat
     );
-    colLeftStrut.position.set(-width / 6, borderHeight / 2, 0);
+    upperLeftStrut.position.set(-width / 6, borderHeight / 2, -depth / 4);
 
-    const colRightStrut = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, borderHeight, depth - borderThick * 2),
+    const upperRightStrut = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, borderHeight, topHalfDepth),
       frameMat
     );
-    colRightStrut.position.set(width / 6, borderHeight / 2, 0);
+    upperRightStrut.position.set(width / 6, borderHeight / 2, -depth / 4);
 
+    // Faixa horizontal central contínua separando metade superior e metade inferior
     const midDivider = new THREE.Mesh(
-      new THREE.BoxGeometry(width - borderThick * 2, borderHeight, 0.12),
+      new THREE.BoxGeometry(width - borderThick * 2, borderHeight, 0.13),
       frameMat
     );
     midDivider.position.set(0, borderHeight / 2, 0);
@@ -348,8 +348,8 @@ export class RunnerManager {
       botBar,
       leftBar,
       rightBar,
-      colLeftStrut,
-      colRightStrut,
+      upperLeftStrut,
+      upperRightStrut,
       midDivider
     );
 
@@ -361,8 +361,16 @@ export class RunnerManager {
       metalness: 0.12
     });
 
+    const fallbackDirsByPart = [
+      ['left'],
+      ['up', 'right'],
+      ['left', 'down', 'right'],
+      ['up', 'left', 'down', 'right'],
+      ['up', 'right']
+    ];
+
     const parts = runnerData.parts || [];
-    parts.forEach((partData) => {
+    parts.forEach((partData, pIdx) => {
       const partMesh = this._buildPartShape(partData);
       const isDetached = this.state.detachedParts.has(partData.id);
       partMesh.visible = !isDetached;
@@ -372,22 +380,26 @@ export class RunnerManager {
       const px = partData.position?.x ?? 0;
       const pz = partData.position?.z ?? 0;
       const partCenter = new THREE.Vector3(px, 0.17, pz);
-      const anchorPt = this._resolveGridAnchor(partCenter, width, depth, borderThick);
 
       const gates = partData.gates || [];
+      const fallbackDirs =
+        fallbackDirsByPart[(pIdx + runnerIndex) % fallbackDirsByPart.length];
+
       gates.forEach((gateData, gIdx) => {
-        const startVec = partCenter.clone();
-        let endVec = anchorPt.clone();
+        const dirKey =
+          gateData.side ||
+          gateData.dir ||
+          fallbackDirs[gIdx % fallbackDirs.length] ||
+          'right';
+        const endVec = this._resolveDirectionAnchor(
+          partCenter,
+          dirKey,
+          width,
+          depth,
+          borderThick
+        );
 
-        if (gIdx === 1 && Array.isArray(gateData.end)) {
-          const customEnd = new THREE.Vector3(gateData.end[0], 0.17, gateData.end[2]);
-          const altAnchor = this._resolveGridAnchor(customEnd, width, depth, borderThick);
-          if (altAnchor.distanceToSquared(anchorPt) > 0.04) {
-            endVec = altAnchor;
-          }
-        }
-
-        const gMesh = this._createSprueGateRod(startVec, endVec, gateMat);
+        const gMesh = this._createSprueGateRod(partCenter, endVec, gateMat);
         const isCut = this.state.cutGates.has(gateData.id);
         gMesh.visible = !isCut && !isDetached;
         gMesh.userData = {
