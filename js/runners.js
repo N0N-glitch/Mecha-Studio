@@ -74,18 +74,18 @@ export class RunnerManager {
 
     const baseMat = new THREE.MeshStandardMaterial({
       color: partData.color || '#f8fafc',
-      roughness: partData.roughness ?? 0.36,
-      metalness: partData.metalness ?? 0.1
+      roughness: partData.roughness ?? 0.34,
+      metalness: partData.metalness ?? 0.12
     });
     const accentMat = new THREE.MeshStandardMaterial({
       color: '#cbd5e1',
-      roughness: 0.35,
-      metalness: 0.1
+      roughness: 0.34,
+      metalness: 0.12
     });
     const darkMat = new THREE.MeshStandardMaterial({
       color: '#334155',
-      roughness: 0.42,
-      metalness: 0.18
+      roughness: 0.4,
+      metalness: 0.2
     });
 
     const addBox = (w, h, d, pos, rot, mat = baseMat) => {
@@ -112,127 +112,166 @@ export class RunnerManager {
       case 'footLeft':
       case 'footRight': {
         const side = partData.geometryType === 'footLeft' ? -1 : 1;
-        addBox(0.38, 0.08, 0.66, [0, 0.04, 0], null, darkMat);
-        addBox(0.34, 0.12, 0.4, [0, 0.12, 0.11], null, baseMat);
-        addBox(0.12, 0.11, 0.22, [side * 0.11, 0.14, -0.14], null, accentMat);
+        addBox(0.36, 0.08, 0.62, [0, 0.04, 0], null, darkMat);
+        addBox(0.3, 0.11, 0.36, [0, 0.11, 0.1], null, baseMat);
+        addBox(0.14, 0.1, 0.2, [side * 0.08, 0.12, -0.14], null, accentMat);
         break;
       }
       case 'shinLeft':
       case 'shinRight': {
-        addBox(0.32, 0.1, 0.64, [0, 0.05, 0], null, baseMat);
-        addBox(0.24, 0.11, 0.18, [0, 0.12, 0.22], null, baseMat);
-        addBox(0.24, 0.09, 0.46, [0, 0.11, -0.05], null, accentMat);
+        addBox(0.3, 0.1, 0.58, [0, 0.05, 0], null, baseMat);
+        addBox(0.22, 0.1, 0.18, [0, 0.11, 0.2], null, accentMat);
+        addBox(0.22, 0.08, 0.42, [0, 0.1, -0.05], null, darkMat);
         break;
       }
       case 'thighLeft':
       case 'thighRight': {
-        addCyl(0.14, 0.13, 0.46, 14, [0, 0.08, 0], [Math.PI / 2, 0, 0], baseMat);
-        addCyl(0.12, 0.12, 0.36, 14, [0, 0.11, -0.18], [0, 0, Math.PI / 2], darkMat);
+        addCyl(0.13, 0.12, 0.44, 14, [0, 0.08, 0], [Math.PI / 2, 0, 0], baseMat);
+        addCyl(0.11, 0.11, 0.32, 14, [0, 0.1, -0.16], [0, 0, Math.PI / 2], darkMat);
         break;
       }
       case 'waist': {
-        addBox(0.66, 0.12, 0.38, [0, 0.06, 0], null, baseMat);
-        addBox(0.22, 0.14, 0.44, [0, 0.07, 0.02], null, accentMat);
+        addBox(0.62, 0.11, 0.36, [0, 0.055, 0], null, baseMat);
+        addBox(0.2, 0.12, 0.42, [0, 0.07, 0.02], null, accentMat);
         break;
       }
       case 'torsoMain': {
-        addBox(0.76, 0.12, 0.54, [0, 0.06, 0], null, baseMat);
-        addCyl(0.2, 0.22, 0.12, 16, [0, 0.13, -0.12], null, accentMat);
-        addBox(0.24, 0.1, 0.14, [0, 0.12, 0.14], null, darkMat);
+        addBox(0.7, 0.11, 0.48, [0, 0.055, 0], null, baseMat);
+        addCyl(0.18, 0.2, 0.11, 16, [0, 0.12, -0.1], null, accentMat);
+        addBox(0.22, 0.09, 0.12, [0, 0.11, 0.13], null, darkMat);
         break;
       }
       case 'chestPlate': {
-        addBox(0.78, 0.1, 0.26, [0, 0.05, 0], null, baseMat);
-        addBox(0.18, 0.09, 0.14, [-0.24, 0.09, 0.04], null, accentMat);
-        addBox(0.18, 0.09, 0.14, [0.24, 0.09, 0.04], null, accentMat);
+        addBox(0.72, 0.1, 0.24, [0, 0.05, 0], null, baseMat);
+        addBox(0.16, 0.08, 0.12, [-0.22, 0.08, 0.04], null, accentMat);
+        addBox(0.16, 0.08, 0.12, [0.22, 0.08, 0.04], null, accentMat);
         break;
       }
       case 'skirtFront': {
-        addBox(0.28, 0.08, 0.3, [-0.17, 0.04, 0], null, baseMat);
-        addBox(0.28, 0.08, 0.3, [0.17, 0.04, 0], null, baseMat);
-        addBox(0.12, 0.1, 0.24, [0, 0.05, 0], null, baseMat);
+        addBox(0.26, 0.08, 0.28, [-0.15, 0.04, 0], null, baseMat);
+        addBox(0.26, 0.08, 0.28, [0.15, 0.04, 0], null, baseMat);
+        addBox(0.11, 0.09, 0.22, [0, 0.05, 0], null, accentMat);
         break;
       }
       case 'skirtSideLeft':
       case 'skirtSideRight': {
-        addBox(0.12, 0.08, 0.42, [0, 0.04, 0], null, baseMat);
-        addBox(0.14, 0.09, 0.3, [0, 0.06, -0.06], null, accentMat);
+        addBox(0.11, 0.08, 0.38, [0, 0.04, 0], null, baseMat);
+        addBox(0.13, 0.08, 0.26, [0, 0.05, -0.05], null, accentMat);
         break;
       }
       case 'headMain': {
-        addBox(0.34, 0.12, 0.36, [0, 0.06, 0], null, baseMat);
-        addBox(0.38, 0.1, 0.2, [0, 0.1, 0.05], null, accentMat);
-        addBox(0.24, 0.1, 0.12, [0, 0.1, -0.14], null, darkMat);
+        addBox(0.32, 0.11, 0.34, [0, 0.055, 0], null, baseMat);
+        addBox(0.35, 0.09, 0.18, [0, 0.09, 0.04], null, accentMat);
+        addBox(0.22, 0.09, 0.12, [0, 0.09, -0.12], null, darkMat);
         break;
       }
       case 'visor': {
-        addBox(0.34, 0.08, 0.14, [0, 0.04, 0], null, baseMat);
-        addBox(0.36, 0.05, 0.06, [0, 0.07, 0.05], null, accentMat);
+        addBox(0.3, 0.08, 0.12, [0, 0.04, 0], null, baseMat);
+        addBox(0.32, 0.05, 0.06, [0, 0.06, 0.04], null, accentMat);
         break;
       }
       case 'crest': {
-        addBox(0.1, 0.08, 0.24, [0, 0.04, 0], null, baseMat);
-        addBox(0.05, 0.07, 0.26, [-0.14, 0.05, 0.04], [0, -0.35, 0], baseMat);
-        addBox(0.05, 0.07, 0.26, [0.14, 0.05, 0.04], [0, 0.35, 0], baseMat);
+        addBox(0.09, 0.08, 0.22, [0, 0.04, 0], null, baseMat);
+        addBox(0.045, 0.065, 0.24, [-0.12, 0.05, 0.04], [0, -0.35, 0], baseMat);
+        addBox(0.045, 0.065, 0.24, [0.12, 0.05, 0.04], [0, 0.35, 0], baseMat);
         break;
       }
       case 'shoulderLeft':
       case 'shoulderRight': {
-        addBox(0.38, 0.11, 0.38, [0, 0.055, 0], null, baseMat);
-        addBox(0.12, 0.11, 0.32, [0, 0.08, 0], null, accentMat);
+        addBox(0.34, 0.1, 0.36, [0, 0.05, 0], null, baseMat);
+        addBox(0.11, 0.1, 0.3, [0, 0.07, 0], null, accentMat);
         break;
       }
       case 'bicepLeft':
       case 'bicepRight': {
-        addCyl(0.1, 0.1, 0.34, 14, [0, 0.09, 0], [Math.PI / 2, 0, 0], baseMat);
-        addCyl(0.08, 0.08, 0.22, 14, [0, 0.11, 0.14], [0, 0, Math.PI / 2], darkMat);
+        addCyl(0.095, 0.095, 0.32, 14, [0, 0.08, 0], [Math.PI / 2, 0, 0], baseMat);
+        addCyl(0.08, 0.08, 0.2, 14, [0, 0.1, 0.12], [0, 0, Math.PI / 2], darkMat);
         break;
       }
       case 'forearmLeft':
       case 'forearmRight': {
-        addBox(0.24, 0.1, 0.36, [0, 0.05, 0], null, baseMat);
-        addCyl(0.09, 0.09, 0.22, 14, [0, 0.09, 0.15], [0, 0, Math.PI / 2], accentMat);
+        addBox(0.22, 0.1, 0.34, [0, 0.05, 0], null, baseMat);
+        addCyl(0.085, 0.085, 0.2, 14, [0, 0.08, 0.14], [0, 0, Math.PI / 2], accentMat);
         break;
       }
       case 'handLeft':
       case 'handRight': {
-        addBox(0.18, 0.09, 0.2, [0, 0.045, 0], null, baseMat);
-        addBox(0.16, 0.08, 0.12, [0, 0.06, 0.08], null, accentMat);
+        addBox(0.16, 0.08, 0.18, [0, 0.04, 0], null, baseMat);
+        addBox(0.14, 0.07, 0.11, [0, 0.05, 0.07], null, accentMat);
         break;
       }
       case 'backpack': {
-        addBox(0.62, 0.11, 0.24, [0, 0.055, 0.04], null, baseMat);
-        addCyl(0.08, 0.12, 0.2, 14, [-0.2, 0.09, -0.1], [Math.PI / 2, 0, 0], darkMat);
-        addCyl(0.08, 0.12, 0.2, 14, [0.2, 0.09, -0.1], [Math.PI / 2, 0, 0], darkMat);
+        addBox(0.56, 0.1, 0.22, [0, 0.05, 0.03], null, baseMat);
+        addCyl(0.07, 0.1, 0.18, 14, [-0.18, 0.08, -0.09], [Math.PI / 2, 0, 0], darkMat);
+        addCyl(0.07, 0.1, 0.18, 14, [0.18, 0.08, -0.09], [Math.PI / 2, 0, 0], darkMat);
         break;
       }
       case 'weapon':
       default: {
-        addBox(0.16, 0.1, 0.64, [0, 0.05, -0.04], null, baseMat);
-        addBox(0.09, 0.08, 0.22, [0, 0.11, -0.06], null, accentMat);
-        addCyl(0.045, 0.045, 0.3, 12, [0, 0.06, 0.36], [Math.PI / 2, 0, 0], darkMat);
+        addBox(0.15, 0.09, 0.56, [0, 0.045, -0.03], null, baseMat);
+        addBox(0.08, 0.07, 0.2, [0, 0.09, -0.05], null, accentMat);
+        addCyl(0.04, 0.04, 0.26, 12, [0, 0.05, 0.32], [Math.PI / 2, 0, 0], darkMat);
         break;
       }
     }
 
-    const pos = partData.position || { x: 0, y: 0.18, z: 0 };
+    const pos = partData.position || { x: 0, y: 0.16, z: 0 };
     group.position.set(pos.x, pos.y, pos.z);
     return group;
   }
 
+  _resolveGridAnchor(startVec, width, depth, borderThick) {
+    const halfW = width / 2 - borderThick / 2;
+    const halfD = depth / 2 - borderThick / 2;
+    const colXs = [-halfW, -width / 6, width / 6, halfW];
+    const rowZs = [-halfD, 0, halfD];
+
+    let bestPt = new THREE.Vector3(halfW, 0.16, startVec.z);
+    let bestDistSq = Infinity;
+
+    for (let i = 0; i < colXs.length - 1; i++) {
+      const x0 = colXs[i];
+      const x1 = colXs[i + 1];
+      if (startVec.x >= x0 - 0.05 && startVec.x <= x1 + 0.05) {
+        for (let j = 0; j < rowZs.length - 1; j++) {
+          const z0 = rowZs[j];
+          const z1 = rowZs[j + 1];
+          if (startVec.z >= z0 - 0.05 && startVec.z <= z1 + 0.05) {
+            const candidates = [
+              new THREE.Vector3(x0, 0.16, startVec.z),
+              new THREE.Vector3(x1, 0.16, startVec.z),
+              new THREE.Vector3(startVec.x, 0.16, z0),
+              new THREE.Vector3(startVec.x, 0.16, z1)
+            ];
+            for (const c of candidates) {
+              const dSq = c.distanceToSquared(new THREE.Vector3(startVec.x, 0.16, startVec.z));
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestPt = c;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return bestPt;
+  }
+
   _createSprueGateRod(startVec, endVec, gateMat) {
-    const dir = new THREE.Vector3().subVectors(endVec, startVec);
-    const len = Math.max(dir.length(), 0.24);
-    const barGeo = new THREE.BoxGeometry(0.13, 0.12, len);
+    const p0 = new THREE.Vector3(startVec.x, 0.17, startVec.z);
+    const p1 = new THREE.Vector3(endVec.x, 0.17, endVec.z);
+    const dir = new THREE.Vector3().subVectors(p1, p0);
+    const len = Math.max(dir.length(), 0.25);
+
+    const barGeo = new THREE.BoxGeometry(0.11, 0.11, len);
     const gMesh = new THREE.Mesh(barGeo, gateMat.clone());
 
-    const mid = new THREE.Vector3().addVectors(startVec, endVec).multiplyScalar(0.5);
-    mid.y = Math.max(mid.y, 0.19);
+    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
     gMesh.position.copy(mid);
 
-    const lookTarget = new THREE.Vector3(endVec.x, mid.y, endVec.z);
-    if (lookTarget.distanceToSquared(new THREE.Vector3(startVec.x, mid.y, startVec.z)) > 1e-6) {
-      gMesh.lookAt(lookTarget);
+    if (p0.distanceToSquared(p1) > 1e-6) {
+      gMesh.lookAt(p1);
     }
 
     gMesh.castShadow = true;
@@ -252,53 +291,73 @@ export class RunnerManager {
     const rz = runnerData.position?.z ?? 0;
     singleGroup.position.set(rx, ry, rz);
 
-    // Moldura externa escura da cartela dentro da base verde
     const frameMat = new THREE.MeshStandardMaterial({
       color: '#0f172a',
-      roughness: 0.55,
-      metalness: 0.15
+      roughness: 0.5,
+      metalness: 0.18
     });
     const borderThick = 0.16;
     const borderHeight = thickness;
+    const halfW = width / 2 - borderThick / 2;
+    const halfD = depth / 2 - borderThick / 2;
 
     const topBar = new THREE.Mesh(
       new THREE.BoxGeometry(width, borderHeight, borderThick),
       frameMat
     );
-    topBar.position.set(0, borderHeight / 2, -depth / 2 + borderThick / 2);
+    topBar.position.set(0, borderHeight / 2, -halfD);
 
     const botBar = new THREE.Mesh(
       new THREE.BoxGeometry(width, borderHeight, borderThick),
       frameMat
     );
-    botBar.position.set(0, borderHeight / 2, depth / 2 - borderThick / 2);
+    botBar.position.set(0, borderHeight / 2, halfD);
 
     const leftBar = new THREE.Mesh(
       new THREE.BoxGeometry(borderThick, borderHeight, depth),
       frameMat
     );
-    leftBar.position.set(-width / 2 + borderThick / 2, borderHeight / 2, 0);
+    leftBar.position.set(-halfW, borderHeight / 2, 0);
 
     const rightBar = new THREE.Mesh(
       new THREE.BoxGeometry(borderThick, borderHeight, depth),
       frameMat
     );
-    rightBar.position.set(width / 2 - borderThick / 2, borderHeight / 2, 0);
+    rightBar.position.set(halfW, borderHeight / 2, 0);
 
-    // Divisor horizontal central leve entre fileira superior e inferior (longe das peças)
-    const midDivider = new THREE.Mesh(
-      new THREE.BoxGeometry(width - borderThick * 2, borderHeight * 0.65, 0.08),
+    const colLeftStrut = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, borderHeight, depth - borderThick * 2),
       frameMat
     );
-    midDivider.position.set(0, borderHeight * 0.35, -0.05);
+    colLeftStrut.position.set(-width / 6, borderHeight / 2, 0);
 
-    singleGroup.add(topBar, botBar, leftBar, rightBar, midDivider);
+    const colRightStrut = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, borderHeight, depth - borderThick * 2),
+      frameMat
+    );
+    colRightStrut.position.set(width / 6, borderHeight / 2, 0);
+
+    const midDivider = new THREE.Mesh(
+      new THREE.BoxGeometry(width - borderThick * 2, borderHeight, 0.12),
+      frameMat
+    );
+    midDivider.position.set(0, borderHeight / 2, 0);
+
+    singleGroup.add(
+      topBar,
+      botBar,
+      leftBar,
+      rightBar,
+      colLeftStrut,
+      colRightStrut,
+      midDivider
+    );
 
     const gateMat = new THREE.MeshStandardMaterial({
       color: '#f97316',
       emissive: '#ea580c',
       emissiveIntensity: 0.28,
-      roughness: 0.32,
+      roughness: 0.3,
       metalness: 0.12
     });
 
@@ -310,12 +369,23 @@ export class RunnerManager {
       singleGroup.add(partMesh);
       this.partMeshes.set(partData.id, partMesh);
 
+      const px = partData.position?.x ?? 0;
+      const pz = partData.position?.z ?? 0;
+      const partCenter = new THREE.Vector3(px, 0.17, pz);
+      const anchorPt = this._resolveGridAnchor(partCenter, width, depth, borderThick);
+
       const gates = partData.gates || [];
-      gates.forEach((gateData) => {
-        const [sx, sy, sz] = Array.isArray(gateData.start) ? gateData.start : [0, 0.19, 0];
-        const [ex, ey, ez] = Array.isArray(gateData.end) ? gateData.end : [sx, sy, sz];
-        const startVec = new THREE.Vector3(sx, sy, sz);
-        const endVec = new THREE.Vector3(ex, ey, ez);
+      gates.forEach((gateData, gIdx) => {
+        const startVec = partCenter.clone();
+        let endVec = anchorPt.clone();
+
+        if (gIdx === 1 && Array.isArray(gateData.end)) {
+          const customEnd = new THREE.Vector3(gateData.end[0], 0.17, gateData.end[2]);
+          const altAnchor = this._resolveGridAnchor(customEnd, width, depth, borderThick);
+          if (altAnchor.distanceToSquared(anchorPt) > 0.04) {
+            endVec = altAnchor;
+          }
+        }
 
         const gMesh = this._createSprueGateRod(startVec, endVec, gateMat);
         const isCut = this.state.cutGates.has(gateData.id);
