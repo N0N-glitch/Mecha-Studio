@@ -59,34 +59,34 @@ const lampSelectorRow = document.getElementById('lamp-selector-row');
 const nudgeButtons = Array.from(document.querySelectorAll('.nudge-btn'));
 
 const RX01_CANONICAL_MOUNTS = {
-  'rx01-a-foot-l': [-0.46, 0.06, 0.05],
-  'rx01-b-foot-r': [0.46, 0.06, 0.05],
-  'rx01-c-shin-l': [-0.46, 0.44, -0.01],
-  'rx01-d-shin-r': [0.46, 0.44, -0.01],
-  'rx01-b-thigh-l': [-0.46, 0.86, 0.0],
-  'rx01-e-thigh-r': [0.46, 0.86, 0.0],
-  'rx01-c-waist': [0, 1.15, 0.0],
-  'rx01-c-skirt-front': [0, 1.04, 0.21],
-  'rx01-d-skirt-l': [-0.36, 1.06, 0.0],
-  'rx01-e-skirt-r': [0.36, 1.06, 0.0],
-  'rx01-a-torso-main': [0, 1.5, 0.0],
-  'rx01-b-chest-plate': [0, 1.6, 0.21],
-  'rx01-a-head-main': [0, 1.93, 0.02],
-  'rx01-b-visor': [0, 1.94, 0.17],
-  'rx01-c-crest': [0, 2.12, 0.04],
-  'rx01-a-shoulder-l': [-0.58, 1.67, 0.0],
-  'rx01-d-shoulder-r': [0.58, 1.67, 0.0],
-  'rx01-c-bicep-l': [-0.6, 1.41, 0.0],
-  'rx01-e-bicep-r': [0.6, 1.41, 0.0],
-  'rx01-d-forearm-l': [-0.6, 1.12, 0.01],
-  'rx01-e-forearm-r': [0.6, 1.12, 0.01],
-  'rx01-d-hand-l': [-0.6, 0.91, 0.02],
-  'rx01-e-hand-r': [0.6, 0.91, 0.02],
-  'rx01-a-backpack': [0, 1.52, -0.27],
-  'rx01-b-weapon': [0.64, 0.8, 0.04]
+  'rx01-a-foot-l': [-0.42, 0.06, 0.04],
+  'rx01-b-foot-r': [0.42, 0.06, 0.04],
+  'rx01-c-shin-l': [-0.42, 0.42, 0.0],
+  'rx01-d-shin-r': [0.42, 0.42, 0.0],
+  'rx01-b-thigh-l': [-0.42, 0.8, 0.0],
+  'rx01-e-thigh-r': [0.42, 0.8, 0.0],
+  'rx01-c-waist': [0, 1.07, 0.0],
+  'rx01-c-skirt-front': [0, 0.96, 0.18],
+  'rx01-d-skirt-l': [-0.33, 0.98, 0.0],
+  'rx01-e-skirt-r': [0.33, 0.98, 0.0],
+  'rx01-a-torso-main': [0, 1.4, 0.0],
+  'rx01-b-chest-plate': [0, 1.49, 0.19],
+  'rx01-a-head-main': [0, 1.79, 0.02],
+  'rx01-b-visor': [0, 1.8, 0.15],
+  'rx01-c-crest': [0, 1.96, 0.03],
+  'rx01-a-shoulder-l': [-0.52, 1.55, 0.0],
+  'rx01-d-shoulder-r': [0.52, 1.55, 0.0],
+  'rx01-c-bicep-l': [-0.54, 1.31, 0.0],
+  'rx01-e-bicep-r': [0.54, 1.31, 0.0],
+  'rx01-d-forearm-l': [-0.54, 1.04, 0.0],
+  'rx01-e-forearm-r': [0.54, 1.04, 0.0],
+  'rx01-d-hand-l': [-0.54, 0.84, 0.01],
+  'rx01-e-hand-r': [0.54, 0.84, 0.01],
+  'rx01-a-backpack': [0, 1.42, -0.25],
+  'rx01-b-weapon': [0, 1.34, -0.37]
 };
 
-// Metade superior com 3 slots (x: -2.4, 0, 2.4; z: -1.25) e metade inferior contínua com 2 peças (x: -1.75, 1.75; z: 1.25)
+// Metade superior com 3 slots (x: -2.4, 0, 2.4; z: -1.25) e metade inferior com divisão central (x: -1.75, 1.75; z: 1.25)
 const RX01_RUNNER_SLOT_POSITIONS = [
   { x: -2.4, y: 0.16, z: -1.25 },
   { x: 0.0, y: 0.16, z: -1.25 },
@@ -237,13 +237,6 @@ function createPartGeometryGroup(partData, options = {}) {
   const group = new THREE.Group();
 
   const primaryColor = partData.color || '#f8fafc';
-  const isAccentPart =
-    partData.geometryType === 'chestPlate' ||
-    partData.geometryType === 'shoulderLeft' ||
-    partData.geometryType === 'shoulderRight' ||
-    partData.geometryType === 'backpack' ||
-    partData.geometryType === 'footLeft' ||
-    partData.geometryType === 'footRight';
 
   const material = isGuide
     ? new THREE.MeshStandardMaterial({
@@ -257,39 +250,39 @@ function createPartGeometryGroup(partData, options = {}) {
     : new THREE.MeshStandardMaterial({
         color: primaryColor,
         roughness: partData.roughness ?? 0.34,
-        metalness: partData.metalness ?? 0.1
+        metalness: partData.metalness ?? 0.08
       });
 
-  const whiteArmorMat = isGuide
+  const hullWhiteMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({
         color: '#f8fafc',
-        roughness: 0.35,
-        metalness: 0.08
+        roughness: 0.34,
+        metalness: 0.06
       });
 
-  const blueArmorMat = isGuide
+  const utilityBlueMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({
         color: '#2563eb',
         roughness: 0.34,
-        metalness: 0.12
+        metalness: 0.1
       });
 
-  const frameDarkMat = isGuide
+  const jointSlateMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({
-        color: '#334155',
+        color: '#475569',
         roughness: 0.42,
-        metalness: 0.22
+        metalness: 0.16
       });
 
-  const goldSensorMat = isGuide
+  const sensorAmberMat = isGuide
     ? material
     : new THREE.MeshStandardMaterial({
-        color: '#facc15',
+        color: '#f59e0b',
         roughness: 0.28,
-        metalness: 0.24
+        metalness: 0.18
       });
 
   const subparts = Array.isArray(partData.subparts) && partData.subparts.length > 0
@@ -314,105 +307,106 @@ function createPartGeometryGroup(partData, options = {}) {
     case 'footLeft':
     case 'footRight': {
       const side = partData.geometryType === 'footLeft' ? -1 : 1;
-      addMesh(new THREE.BoxGeometry(0.32, 0.06, 0.56), [0, 0.03, 0.03], null, subName(0, 'Solado'), frameDarkMat);
-      addMesh(new THREE.BoxGeometry(0.28, 0.11, 0.34), [0, 0.09, 0.11], [-0.14, 0, 0], subName(1, 'Peito do Pé'), blueArmorMat);
-      addMesh(new THREE.BoxGeometry(0.24, 0.1, 0.18), [side * 0.01, 0.09, -0.13], [0.1, 0, 0], subName(2, 'Calcanhar'), blueArmorMat);
+      addMesh(new THREE.BoxGeometry(0.32, 0.06, 0.5), [0, 0.03, 0.03], null, subName(0, 'Base de Apoio'), jointSlateMat);
+      addMesh(new THREE.BoxGeometry(0.28, 0.1, 0.31), [0, 0.085, 0.11], [-0.1, 0, 0], subName(1, 'Peito do Pé'), utilityBlueMat);
+      addMesh(new THREE.BoxGeometry(0.24, 0.09, 0.16), [side * 0.01, 0.085, -0.12], [0.08, 0, 0], subName(2, 'Calcanhar'), utilityBlueMat);
       break;
     }
     case 'shinLeft':
     case 'shinRight': {
-      addMesh(new THREE.BoxGeometry(0.27, 0.44, 0.27), [0, 0, 0], null, subName(0, 'Canela'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.21, 0.16, 0.14), [0, 0.16, 0.14], [-0.16, 0, 0], subName(1, 'Joelho'), isAccentPart ? material : whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.22, 0.36, 0.12), [0, -0.02, -0.14], [0.05, 0, 0], subName(2, 'Panturrilha'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.26, 0.42, 0.26), [0, 0, 0], null, subName(0, 'Canela'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), [0, 0.15, 0.13], [-0.14, 0, 0], subName(1, 'Joelheira'), utilityBlueMat);
+      addMesh(new THREE.BoxGeometry(0.2, 0.34, 0.11), [0, -0.02, -0.13], [0.04, 0, 0], subName(2, 'Panturrilha'), jointSlateMat);
       break;
     }
     case 'thighLeft':
     case 'thighRight': {
-      addMesh(new THREE.CylinderGeometry(0.125, 0.115, 0.34, 16), [0, -0.01, 0], null, subName(0, 'Coxa'), whiteArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16), [0, 0.13, 0], [0, 0, Math.PI / 2], subName(1, 'Articulação'), frameDarkMat);
+      addMesh(new THREE.CylinderGeometry(0.125, 0.115, 0.32, 16), [0, -0.01, 0], null, subName(0, 'Coxa'), hullWhiteMat);
+      addMesh(new THREE.CylinderGeometry(0.105, 0.105, 0.26, 16), [0, 0.12, 0], [0, 0, Math.PI / 2], subName(1, 'Junta do Quadril'), jointSlateMat);
       break;
     }
     case 'waist': {
-      addMesh(new THREE.BoxGeometry(0.54, 0.18, 0.34), [0, 0, 0], null, subName(0, 'Bloco de Quadris'), frameDarkMat);
-      addMesh(new THREE.BoxGeometry(0.18, 0.19, 0.38), [0, 0.01, 0.02], null, subName(1, 'Cinto Central'), whiteArmorMat);
+      addMesh(new THREE.BoxGeometry(0.52, 0.16, 0.32), [0, 0, 0], null, subName(0, 'Quadris'), jointSlateMat);
+      addMesh(new THREE.BoxGeometry(0.18, 0.17, 0.35), [0, 0.01, 0.01], null, subName(1, 'Cintura'), hullWhiteMat);
       break;
     }
     case 'torsoMain': {
-      addMesh(new THREE.BoxGeometry(0.66, 0.44, 0.4), [0, 0, 0], null, subName(0, 'Núcleo do Tronco'), whiteArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.15, 0.18, 0.1, 18), [0, 0.25, 0.02], null, subName(1, 'Gola Frontal'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.19, 0.13, 0.08), [0, -0.07, 0.21], null, subName(2, 'Tomada do Cockpit'), goldSensorMat);
+      addMesh(new THREE.BoxGeometry(0.62, 0.42, 0.38), [0, 0, 0], null, subName(0, 'Tronco'), hullWhiteMat);
+      addMesh(new THREE.CylinderGeometry(0.14, 0.16, 0.09, 18), [0, 0.24, 0.01], null, subName(1, 'Gola'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.18, 0.11, 0.07), [0, -0.07, 0.19], null, subName(2, 'Painel Central'), sensorAmberMat);
       break;
     }
     case 'chestPlate': {
-      addMesh(new THREE.BoxGeometry(0.68, 0.22, 0.12), [0, 0, 0], [-0.14, 0, 0], subName(0, 'Armadura Peitoral'), blueArmorMat);
-      addMesh(new THREE.BoxGeometry(0.14, 0.09, 0.1), [-0.2, 0.02, 0.06], null, subName(1, 'Entrada Esquerda'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.14, 0.09, 0.1), [0.2, 0.02, 0.06], null, subName(2, 'Entrada Direita'), whiteArmorMat);
+      addMesh(new THREE.BoxGeometry(0.64, 0.2, 0.11), [0, 0, 0], [-0.12, 0, 0], subName(0, 'Peitoral'), utilityBlueMat);
+      addMesh(new THREE.BoxGeometry(0.13, 0.08, 0.09), [-0.19, 0.01, 0.05], null, subName(1, 'Ventilação Esq.'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.13, 0.08, 0.09), [0.19, 0.01, 0.05], null, subName(2, 'Ventilação Dir.'), hullWhiteMat);
       break;
     }
     case 'skirtFront': {
-      addMesh(new THREE.BoxGeometry(0.24, 0.23, 0.06), [-0.14, 0, 0], [0.22, 0, 0], subName(0, 'Placa Frontal Esq.'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.24, 0.23, 0.06), [0.14, 0, 0], [0.22, 0, 0], subName(1, 'Placa Frontal Dir.'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.1, 0.19, 0.08), [0, 0.01, 0.01], [0.15, 0, 0], subName(2, 'Faixa Central'), blueArmorMat);
+      addMesh(new THREE.BoxGeometry(0.22, 0.2, 0.06), [-0.13, 0, 0], [0.18, 0, 0], subName(0, 'Saia Frontal Esq.'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.22, 0.2, 0.06), [0.13, 0, 0], [0.18, 0, 0], subName(1, 'Saia Frontal Dir.'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.09, 0.17, 0.07), [0, 0.01, 0.01], [0.12, 0, 0], subName(2, 'Faixa Central'), utilityBlueMat);
       break;
     }
     case 'skirtSideLeft':
     case 'skirtSideRight': {
-      addMesh(new THREE.BoxGeometry(0.06, 0.22, 0.34), [0, 0, 0], null, subName(0, 'Aba Lateral'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.08, 0.07, 0.26), [0, -0.08, 0], null, subName(1, 'Reforço Inferior'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.06, 0.2, 0.3), [0, 0, 0], null, subName(0, 'Saia Lateral'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.07, 0.06, 0.24), [0, -0.07, 0], null, subName(1, 'Borda Inferior'), jointSlateMat);
       break;
     }
     case 'headMain': {
-      addMesh(new THREE.BoxGeometry(0.27, 0.25, 0.29), [0, 0, 0], null, subName(0, 'Capacete Frontal'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.3, 0.11, 0.18), [0, -0.06, 0.04], null, subName(1, 'Bochechas'), whiteArmorMat);
-      addMesh(new THREE.BoxGeometry(0.21, 0.18, 0.1), [0, 0.01, -0.14], null, subName(2, 'Nuca'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.25, 0.23, 0.27), [0, 0, 0], null, subName(0, 'Capacete'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.27, 0.1, 0.16), [0, -0.06, 0.03], null, subName(1, 'Queixo e Bochechas'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.2, 0.16, 0.09), [0, 0.01, -0.13], null, subName(2, 'Nuca'), jointSlateMat);
       break;
     }
     case 'visor': {
-      addMesh(new THREE.BoxGeometry(0.25, 0.075, 0.07), [0, 0, 0], null, subName(0, 'Lente da Viseira'), goldSensorMat);
-      addMesh(new THREE.BoxGeometry(0.27, 0.035, 0.08), [0, 0.032, 0.01], null, subName(1, 'Moldura Sensor'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.23, 0.065, 0.06), [0, 0, 0], null, subName(0, 'Viseira e Olhos'), sensorAmberMat);
+      addMesh(new THREE.BoxGeometry(0.25, 0.03, 0.07), [0, 0.028, 0.01], null, subName(1, 'Topo da Viseira'), jointSlateMat);
       break;
     }
     case 'crest': {
-      addMesh(new THREE.BoxGeometry(0.09, 0.08, 0.16), [0, -0.02, 0.02], null, subName(0, 'Crista Central'), whiteArmorMat);
-      addMesh(new THREE.ConeGeometry(0.024, 0.24, 8), [-0.11, 0.06, 0.07], [0.16, 0, 0.46], subName(1, 'Antena Esquerda'), goldSensorMat);
-      addMesh(new THREE.ConeGeometry(0.024, 0.24, 8), [0.11, 0.06, 0.07], [0.16, 0, -0.46], subName(2, 'Antena Direita'), goldSensorMat);
+      addMesh(new THREE.BoxGeometry(0.08, 0.07, 0.14), [0, -0.02, 0.02], null, subName(0, 'Base da Antena'), hullWhiteMat);
+      addMesh(new THREE.ConeGeometry(0.018, 0.18, 8), [-0.09, 0.04, 0.05], [0.12, 0, 0.52], subName(1, 'Antena V Esq.'), sensorAmberMat);
+      addMesh(new THREE.ConeGeometry(0.018, 0.18, 8), [0.09, 0.04, 0.05], [0.12, 0, -0.52], subName(2, 'Antena V Dir.'), sensorAmberMat);
       break;
     }
     case 'shoulderLeft':
     case 'shoulderRight': {
-      addMesh(new THREE.BoxGeometry(0.28, 0.24, 0.32), [0, 0.02, 0], null, subName(0, 'Topo do Ombro'), blueArmorMat);
-      addMesh(new THREE.BoxGeometry(0.08, 0.2, 0.28), [0, -0.05, 0], null, subName(1, 'Lateral Externa'), whiteArmorMat);
+      addMesh(new THREE.BoxGeometry(0.25, 0.21, 0.29), [0, 0.02, 0], null, subName(0, 'Ombro'), utilityBlueMat);
+      addMesh(new THREE.BoxGeometry(0.07, 0.18, 0.25), [0, -0.04, 0], null, subName(1, 'Capa Externa'), hullWhiteMat);
       break;
     }
     case 'bicepLeft':
     case 'bicepRight': {
-      addMesh(new THREE.CylinderGeometry(0.095, 0.095, 0.26, 14), [0, 0.01, 0], null, subName(0, 'Bíceps'), whiteArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.18, 14), [0, -0.12, 0], [0, 0, Math.PI / 2], subName(1, 'Cotovelo'), frameDarkMat);
+      addMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.25, 14), [0, 0.01, 0], null, subName(0, 'Braço Superior'), hullWhiteMat);
+      addMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14), [0, -0.12, 0], [0, 0, Math.PI / 2], subName(1, 'Junta do Cotovelo'), jointSlateMat);
       break;
     }
     case 'forearmLeft':
     case 'forearmRight': {
-      addMesh(new THREE.BoxGeometry(0.2, 0.27, 0.22), [0, 0.01, 0], null, subName(0, 'Antebraço'), whiteArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.085, 0.085, 0.18, 14), [0, -0.13, 0], [0, 0, Math.PI / 2], subName(1, 'Pulso'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.18, 0.25, 0.2), [0, 0.01, 0], null, subName(0, 'Antebraço'), hullWhiteMat);
+      addMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 14), [0, -0.12, 0], [0, 0, Math.PI / 2], subName(1, 'Junta do Pulso'), jointSlateMat);
       break;
     }
     case 'handLeft':
     case 'handRight': {
-      addMesh(new THREE.BoxGeometry(0.15, 0.13, 0.15), [0, 0, 0], null, subName(0, 'Palma'), frameDarkMat);
-      addMesh(new THREE.BoxGeometry(0.14, 0.09, 0.1), [0, -0.05, 0.05], null, subName(1, 'Dedos'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), [0, 0, 0], null, subName(0, 'Mão'), jointSlateMat);
+      addMesh(new THREE.BoxGeometry(0.13, 0.08, 0.08), [0, -0.05, 0.03], null, subName(1, 'Polegar e Dedos'), hullWhiteMat);
       break;
     }
     case 'backpack': {
-      addMesh(new THREE.BoxGeometry(0.5, 0.3, 0.18), [0, 0, 0], null, subName(0, 'Corpo da Mochila'), blueArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.075, 0.11, 0.18, 14), [-0.16, -0.1, -0.1], [0.35, 0, 0], subName(1, 'Propulsor Esquerdo'), frameDarkMat);
-      addMesh(new THREE.CylinderGeometry(0.075, 0.11, 0.18, 14), [0.16, -0.1, -0.1], [0.35, 0, 0], subName(2, 'Propulsor Direito'), frameDarkMat);
+      addMesh(new THREE.BoxGeometry(0.46, 0.28, 0.16), [0, 0, 0], null, subName(0, 'Mochila de Apoio'), utilityBlueMat);
+      addMesh(new THREE.CylinderGeometry(0.065, 0.095, 0.15, 14), [-0.15, -0.09, -0.09], [0.28, 0, 0], subName(1, 'Propulsor Esq.'), jointSlateMat);
+      addMesh(new THREE.CylinderGeometry(0.065, 0.095, 0.15, 14), [0.15, -0.09, -0.09], [0.28, 0, 0], subName(2, 'Propulsor Dir.'), jointSlateMat);
       break;
     }
     case 'weapon':
     default: {
-      addMesh(new THREE.BoxGeometry(0.12, 0.54, 0.16), [0, 0.04, 0.02], null, subName(0, 'Corpo do Rifle'), frameDarkMat);
-      addMesh(new THREE.BoxGeometry(0.08, 0.18, 0.08), [0, 0.06, -0.08], null, subName(1, 'Mira Lateral'), whiteArmorMat);
-      addMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.28, 12), [0, -0.34, 0.02], null, subName(2, 'Cano para Baixo'), frameDarkMat);
+      // Módulo de transporte/carga acoplado na traseira (sem arma solta na mão)
+      addMesh(new THREE.BoxGeometry(0.36, 0.22, 0.12), [0, 0, 0], null, subName(0, 'Módulo de Carga'), hullWhiteMat);
+      addMesh(new THREE.BoxGeometry(0.28, 0.07, 0.08), [0, 0.08, -0.04], null, subName(1, 'Trava de Transporte'), utilityBlueMat);
+      addMesh(new THREE.BoxGeometry(0.32, 0.06, 0.08), [0, -0.08, -0.04], null, subName(2, 'Base de Fixação'), jointSlateMat);
       break;
     }
   }
